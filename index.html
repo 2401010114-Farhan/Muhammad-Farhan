@@ -6,7 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#f4f6f9">
-<title>BLUEFIRE Direct WebSocket</title>
+<title>BLUEFIRE Hotspot WebSocket</title>
 <style>
   * {
     box-sizing: border-box;
@@ -38,7 +38,7 @@
     justify-content: space-between;
     align-items: center;
     flex-shrink: 0;
-    gap: 8px;
+    gap: 6px;
   }
   .brand-group {
     display: flex;
@@ -80,7 +80,7 @@
     font-size: 11px;
     font-weight: 700;
     color: #0f172a;
-    width: 115px;
+    width: 108px;
     padding: 2px 4px;
     outline: none;
     -webkit-user-select: text;
@@ -93,11 +93,21 @@
     border-radius: 6px;
     font-size: 10px;
     font-weight: 700;
-    padding: 3px 8px;
+    padding: 3px 7px;
     cursor: pointer;
   }
-  .btn-conn:active {
-    background: #1d4ed8;
+  .btn-scan {
+    background: #0f766e;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 7px;
+    cursor: pointer;
+  }
+  .btn-conn:active, .btn-scan:active {
+    opacity: 0.85;
   }
   .telemetry-group {
     display: flex;
@@ -287,8 +297,9 @@
     </div>
 
     <div class="conn-bar">
-      <input id="esp-host" class="conn-input" type="text" value="10.199.85.200" placeholder="IP ESP32" />
+      <input id="esp-host" class="conn-input" type="text" placeholder="Ketik IP ESP32" />
       <button class="btn-conn" onclick="manualConnect()">HUBUNG</button>
+      <button class="btn-scan" onclick="scanSubnet()">SCAN</button>
     </div>
 
     <div class="telemetry-group">
@@ -352,7 +363,6 @@
   </div>
 
 <script>
-  const DEFAULT_IP = "10.199.85.200";
   let ws = null;
   let reconnectTimer = null;
   let activeMoveCmd = null;
@@ -361,8 +371,8 @@
   const timeHistory = [];
 
   const hostInput = document.getElementById('esp-host');
-  const savedHost = localStorage.getItem('bluefire_esp_ip');
-  hostInput.value = (savedHost && savedHost !== 'bluefire.local') ? savedHost : DEFAULT_IP;
+  const savedHost = localStorage.getItem('bluefire_hotspot_ip');
+  if (savedHost) hostInput.value = savedHost;
 
   function drawChart() {
     const canvas = document.getElementById('tempChart');
@@ -389,7 +399,7 @@
       ctx.fillStyle = '#94a3b8';
       ctx.font = '10px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('Menunggu koneksi WebSocket ESP32...', w / 2, h / 2 + 3);
+      ctx.fillText('Ketik IP ESP32 atau tekan SCAN untuk mencari otomatis...', w / 2, h / 2 + 3);
       return;
     }
 
@@ -478,8 +488,50 @@
     const raw = hostInput.value.trim().replace(/^https?:\/\//, '').replace(/^ws:\/\//, '').replace(/[:\/].*$/, '');
     if (!raw) return;
     hostInput.value = raw;
-    localStorage.setItem('bluefire_esp_ip', raw);
+    localStorage.setItem('bluefire_hotspot_ip', raw);
     initWebSocket();
+  }
+
+  async function scanSubnet() {
+    const badge = document.getElementById('ws-status');
+    badge.innerText = 'SCANNING...';
+    badge.classList.remove('connected');
+
+    const currentVal = hostInput.value.trim();
+    const prefixes = new Set(["192.168.43", "192.168.137"]);
+    if (currentVal.split('.').length === 4) {
+      prefixes.add(currentVal.split('.').slice(0, 3).join('.'));
+    }
+
+    const controller = new AbortController();
+    let found = false;
+
+    for (const prefix of prefixes) {
+      if (found) break;
+      const tasks = [];
+      for (let i = 2; i <= 254; i++) {
+        const ip = `${prefix}.${i}`;
+        tasks.push(
+          fetch(`http://${ip}/ping`, { signal: controller.signal })
+            .then(r => r.text())
+            .then(txt => {
+              if (!found && txt.includes("BLUEFIRE_OK")) {
+                found = true;
+                controller.abort();
+                hostInput.value = ip;
+                localStorage.setItem('bluefire_hotspot_ip', ip);
+                initWebSocket();
+              }
+            })
+            .catch(() => {})
+        );
+      }
+      await Promise.allSettled(tasks);
+    }
+
+    if (!found) {
+      badge.innerText = 'NOT FOUND';
+    }
   }
 
   function initWebSocket() {
@@ -489,7 +541,9 @@
       ws.close();
     }
 
-    const host = hostInput.value.trim() || DEFAULT_IP;
+    const host = hostInput.value.trim();
+    if (!host) return;
+
     const badge = document.getElementById('ws-status');
     badge.innerText = 'CONNECTING';
     badge.classList.remove('connected');
@@ -510,7 +564,7 @@
       badge.innerText = 'OFFLINE';
       badge.classList.remove('connected');
       activeMoveCmd = null;
-      reconnectTimer = setTimeout(initWebSocket, 1000);
+      reconnectTimer = setTimeout(initWebSocket, 1200);
     };
 
     ws.onerror = () => {
@@ -589,7 +643,9 @@
   window.addEventListener('blur', forceStop);
   window.addEventListener('load', () => {
     drawChart();
-    initWebSocket();
+    if (hostInput.value.trim()) {
+      initWebSocket();
+    }
   });
 </script>
 </body>
