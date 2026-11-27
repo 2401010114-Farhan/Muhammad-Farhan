@@ -21,7 +21,7 @@
     overflow: hidden;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     background: #f4f6f9;
-    touch-action: manipulation;
+    touch-action: none;
   }
   body {
     display: flex;
@@ -349,10 +349,10 @@
           <span id="cmd-text">Capit: 0&deg; | Lengan: 10&deg;</span>
         </div>
         <div class="speed-group">
-          <button id="sp-1" class="btn-speed" onclick="setSpeed(1)">F1</button>
-          <button id="sp-2" class="btn-speed" onclick="setSpeed(2)">F2</button>
-          <button id="sp-3" class="btn-speed active" onclick="setSpeed(3)">F3</button>
-          <button id="sp-4" class="btn-speed" onclick="setSpeed(4)">F4</button>
+          <button id="sp-1" class="btn-speed" onpointerdown="setSpeed(1)">F1</button>
+          <button id="sp-2" class="btn-speed" onpointerdown="setSpeed(2)">F2</button>
+          <button id="sp-3" class="btn-speed active" onpointerdown="setSpeed(3)">F3</button>
+          <button id="sp-4" class="btn-speed" onpointerdown="setSpeed(4)">F4</button>
         </div>
       </div>
 
@@ -395,7 +395,6 @@
 <script>
   let ws = null;
   let reconnectTimer = null;
-  let holdKeepAliveTimer = null;
   let activeMoveCmd = null;
   const maxDataPoints = 20;
   const tempHistory = [];
@@ -606,7 +605,6 @@
     ws.onclose = () => {
       badge.innerText = 'OFFLINE';
       badge.classList.remove('connected');
-      stopKeepAlive();
       activeMoveCmd = null;
       reconnectTimer = setTimeout(initWebSocket, 1000);
     };
@@ -639,36 +637,21 @@
     }
   }
 
-  function stopKeepAlive() {
-    if (holdKeepAliveTimer) {
-      clearInterval(holdKeepAliveTimer);
-      holdKeepAliveTimer = null;
-    }
-  }
-
   function startMove(code, btnEl) {
     if (activeMoveCmd === code) return;
     activeMoveCmd = code;
     btnEl.classList.add('pressed');
     sendWS(code);
-
-    // Keep-alive tiap 220ms selama tombol ditahan agar failsafe 700ms ESP32 tetap aktif
-    stopKeepAlive();
-    holdKeepAliveTimer = setInterval(() => {
-      if (activeMoveCmd === code) sendWS(code);
-    }, 220);
   }
 
   function stopMove(btnEl) {
     if (btnEl) btnEl.classList.remove('pressed');
-    stopKeepAlive();
     if (activeMoveCmd === null) return;
     activeMoveCmd = null;
     sendWS('S');
   }
 
   function forceStop() {
-    stopKeepAlive();
     activeMoveCmd = null;
     document.querySelectorAll('.btn-nav').forEach(b => b.classList.remove('pressed'));
     sendWS('S');
