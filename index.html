@@ -3,7 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>BLUEFIRE Cloud Control</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f4f6f9">
+<title>BLUEFIRE Robot Control</title>
 <style>
   * {
     box-sizing: border-box;
@@ -151,35 +154,14 @@
     min-width: 0;
     min-height: 0;
   }
-  .status-row {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    width: 100%;
-    flex-shrink: 0;
-  }
   .status-cmd {
     background: #f1f5f9;
-    padding: 3px 10px;
+    padding: 3px 12px;
     border-radius: 12px;
     font-size: 10px;
     color: #64748b;
     font-weight: 700;
-  }
-  .btn-hotspot {
-    border: none;
-    border-radius: 10px;
-    background: #f97316;
-    color: white;
-    font-size: 9px;
-    font-weight: 800;
-    padding: 4px 9px;
-    cursor: pointer;
-  }
-  .btn-hotspot:active {
-    background: #ea580c;
-    transform: scale(0.95);
+    flex-shrink: 0;
   }
   .middle-action-row {
     display: flex;
@@ -267,8 +249,8 @@
 
   <div class="header-card">
     <div style="display:flex; align-items:center;">
-      <h2 class="header-title">Robot Control <span id="fb-status" class="ws-badge">CLOUD...</span></h2>
-      <span class="sub-title">BLUEFIRE (FIREBASE)</span>
+      <h2 class="header-title">Robot Control <span id="fb-status" class="ws-badge">OFFLINE</span></h2>
+      <span class="sub-title">BLUEFIRE</span>
     </div>
     <div class="telemetry-group">
       <div class="sys-badge" id="rtc-time">--:--:--</div>
@@ -290,11 +272,8 @@
     </div>
 
     <div class="center-controls">
-      <div class="status-row">
-        <div class="status-cmd">
-          <span id="cmd-text">Capit: 0&deg; | Lengan: 10&deg;</span>
-        </div>
-        <button class="btn-hotspot" onclick="kirimHotspotManual()">KIRIM HOTSPOT</button>
+      <div class="status-cmd">
+        <span id="cmd-text">Capit: 0&deg; | Lengan: 10&deg;</span>
       </div>
 
       <div class="middle-action-row">
@@ -334,10 +313,10 @@
   </div>
 
 <script>
-  const FIREBASE_CTRL_URL =
-    "https://garudaoperationiot-default-rtdb.asia-southeast1.firebasedatabase.app/missions/team19/robot_ctrl.json";
-  const FIREBASE_DOSEN_URL =
-    "https://garudaoperationiot-default-rtdb.asia-southeast1.firebasedatabase.app/missions/team19.json";
+  // GANTI dengan URL proyek Firebase milikmu sendiri (tanpa .json di akhir)
+  const BASE_CTRL =
+    "https://bluefire-e512f-default-rtdb.asia-southeast1.firebasedatabase.app/";
+  const FIREBASE_CTRL_URL = BASE_CTRL + ".json";
 
   let activeMoveCmd = null;
   let posCapit = 0;
@@ -348,11 +327,12 @@
   const tempHistory = [];
   const timeHistory = [];
 
-  function patchFirebase(url, obj) {
-    return fetch(url, {
-      method: "PATCH",
+  function putFast(subPath, val) {
+    return fetch(BASE_CTRL + "/" + subPath + ".json", {
+      method: "PUT",
+      keepalive: true,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(obj)
+      body: JSON.stringify(val)
     });
   }
 
@@ -364,44 +344,32 @@
     if (jenis === 'capit') {
       posCapit = Math.max(0, Math.min(65, posCapit + delta));
       updateStatusServo();
-      patchFirebase(FIREBASE_CTRL_URL, { capit: posCapit });
+      putFast("capit", posCapit);
     } else {
       posAngkat = Math.max(10, Math.min(100, posAngkat + delta));
       updateStatusServo();
-      patchFirebase(FIREBASE_CTRL_URL, { angkat: posAngkat });
+      putFast("angkat", posAngkat);
     }
-  }
-
-  function kirimHotspotManual() {
-    document.getElementById('cmd-text').innerText = "MENGIRIM HOTSPOT...";
-    patchFirebase(FIREBASE_DOSEN_URL, { hotspot: true })
-      .then(res => {
-        if (res.ok) document.getElementById('cmd-text').innerText = "HOTSPOT TERKIRIM!";
-        else document.getElementById('cmd-text').innerText = "ERR FIREBASE: " + res.status;
-      })
-      .catch(() => {
-        document.getElementById('cmd-text').innerText = "GAGAL KONEKSI CLOUD";
-      });
   }
 
   function startMove(code, btnEl) {
     if (activeMoveCmd === code) return;
     activeMoveCmd = code;
     btnEl.classList.add('pressed');
-    patchFirebase(FIREBASE_CTRL_URL, { cmd: code });
+    putFast("cmd", code);
   }
 
   function stopMove(btnEl) {
     if (btnEl) btnEl.classList.remove('pressed');
     if (activeMoveCmd === null) return;
     activeMoveCmd = null;
-    patchFirebase(FIREBASE_CTRL_URL, { cmd: "S" });
+    putFast("cmd", "S");
   }
 
   function forceStop() {
     activeMoveCmd = null;
     document.querySelectorAll('.btn-nav').forEach(b => b.classList.remove('pressed'));
-    patchFirebase(FIREBASE_CTRL_URL, { cmd: "S" });
+    putFast("cmd", "S");
   }
 
   function bindHoldButton(id, code) {
@@ -444,7 +412,7 @@
       ctx.fillStyle = '#94a3b8';
       ctx.font = '10px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('Menunggu telemetri Firebase...', w / 2, h / 2 + 3);
+      ctx.fillText('Menunggu data sensor suhu...', w / 2, h / 2 + 3);
       return;
     }
 
@@ -517,7 +485,6 @@
     }
   }
 
-  // Ambil telemetri suhu, waktu RTC, dan status SD dari Firebase tiap 1.5 detik
   async function ambilTelemetri() {
     try {
       const res = await fetch(FIREBASE_CTRL_URL);
@@ -528,7 +495,7 @@
       const badge = document.getElementById('fb-status');
       if (data.online !== undefined && data.online !== lastOnlineTick) {
         lastOnlineTick = data.online;
-        badge.innerText = 'ROBOT ONLINE';
+        badge.innerText = 'ONLINE';
         badge.classList.add('connected');
       }
 
@@ -552,7 +519,7 @@
     }
   }
 
-  setInterval(ambilTelemetri, 1500);
+  setInterval(ambilTelemetri, 1800);
   window.addEventListener('resize', drawChart);
   window.addEventListener('blur', forceStop);
   window.addEventListener('load', () => {
