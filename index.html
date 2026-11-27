@@ -250,7 +250,7 @@
   <div class="header-card">
     <div style="display:flex; align-items:center;">
       <h2 class="header-title">Robot Control <span id="fb-status" class="ws-badge">OFFLINE</span></h2>
-      <span class="sub-title">BLUEFIRE</span>
+      <span class="sub-title">BLUEFIRE 0-DELAY</span>
     </div>
     <div class="telemetry-group">
       <div class="sys-badge" id="rtc-time">--:--:--</div>
@@ -312,64 +312,64 @@
     </div>
   </div>
 
-<script>
-  const BASE_CTRL =
-    "https://bluefire-e512f-default-rtdb.asia-southeast1.firebasedatabase.app/bluefire";
-  const FIREBASE_CTRL_URL = BASE_CTRL + ".json";
+<!-- Firebase Official WebSocket SDK -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+  import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+  const app = initializeApp({
+    databaseURL: "https://bluefire-e512f-default-rtdb.asia-southeast1.firebasedatabase.app"
+  });
+  const db = getDatabase(app);
+
+  const cmdRef    = ref(db, "bluefire/cmd");
+  const capitRef  = ref(db, "bluefire/capit");
+  const angkatRef = ref(db, "bluefire/angkat");
+  const rootRef   = ref(db, "bluefire");
 
   let activeMoveCmd = null;
   let posCapit = 0;
   let posAngkat = 10;
-  let lastOnlineTick = -1;
 
   const maxDataPoints = 20;
   const tempHistory = [];
   const timeHistory = [];
 
-  function putFast(subPath, val) {
-    return fetch(BASE_CTRL + "/" + subPath + ".json", {
-      method: "PUT",
-      keepalive: true,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(val)
-    });
-  }
-
   function updateStatusServo() {
     document.getElementById('cmd-text').innerText = `Capit: ${posCapit}° | Lengan: ${posAngkat}°`;
   }
 
-  function ubahServo(jenis, delta) {
+  window.ubahServo = function(jenis, delta) {
     if (jenis === 'capit') {
       posCapit = Math.max(0, Math.min(65, posCapit + delta));
       updateStatusServo();
-      putFast("capit", posCapit);
+      set(capitRef, posCapit);
     } else {
       posAngkat = Math.max(10, Math.min(100, posAngkat + delta));
       updateStatusServo();
-      putFast("angkat", posAngkat);
+      set(angkatRef, posAngkat);
     }
-  }
+  };
 
   function startMove(code, btnEl) {
     if (activeMoveCmd === code) return;
     activeMoveCmd = code;
     btnEl.classList.add('pressed');
-    putFast("cmd", code);
+    set(cmdRef, code);
   }
 
   function stopMove(btnEl) {
     if (btnEl) btnEl.classList.remove('pressed');
     if (activeMoveCmd === null) return;
     activeMoveCmd = null;
-    putFast("cmd", "S");
+    set(cmdRef, "S");
   }
 
-  function forceStop() {
+  window.forceStop = function() {
     activeMoveCmd = null;
     document.querySelectorAll('.btn-nav').forEach(b => b.classList.remove('pressed'));
-    putFast("cmd", "S");
-  }
+    set(cmdRef, "S");
+  };
 
   function bindHoldButton(id, code) {
     const btn = document.getElementById(id);
@@ -484,55 +484,36 @@
     }
   }
 
-  async function ambilTelemetri() {
+  // Listener WebSocket Real-Time (otomatis update tanpa polling)
+  onValue(rootRef, (snapshot) => {
+    const data = snapshot.val();
     const badge = document.getElementById('fb-status');
-    try {
-      const res = await fetch(FIREBASE_CTRL_URL, { cache: "no-store" });
-      if (!res.ok) {
-        badge.innerText = 'ERR ' + res.status;
-        badge.classList.remove('connected');
-        return;
-      }
-      const data = await res.json();
-      if (!data) {
-        badge.innerText = 'NO DATA';
-        badge.classList.remove('connected');
-        return;
-      }
+    if (!data) return;
 
-      if (data.online !== undefined) {
-        badge.innerText = 'ONLINE';
-        badge.classList.add('connected');
-        lastOnlineTick = data.online;
-      }
-
-      if (data.suhu !== undefined) {
-        document.getElementById('suhu').innerText = Number(data.suhu).toFixed(1);
-        const waktu = data.rtc || new Date().toTimeString().slice(0, 8);
-        document.getElementById('rtc-time').innerText = waktu;
-        document.getElementById('sd-status').innerText = 'SD: ' + (data.sd || '--');
-
-        tempHistory.push(Number(data.suhu));
-        timeHistory.push(waktu);
-        if (tempHistory.length > maxDataPoints) {
-          tempHistory.shift();
-          timeHistory.shift();
-        }
-        drawChart();
-      }
-    } catch (e) {
-      badge.innerText = 'OFFLINE';
-      badge.classList.remove('connected');
+    if (data.online !== undefined) {
+      badge.innerText = 'ONLINE';
+      badge.classList.add('connected');
     }
-  }
 
-  setInterval(ambilTelemetri, 1500);
-  window.addEventListener('resize', drawChart);
-  window.addEventListener('blur', forceStop);
-  window.addEventListener('load', () => {
-    drawChart();
-    ambilTelemetri();
+    if (data.suhu !== undefined) {
+      document.getElementById('suhu').innerText = Number(data.suhu).toFixed(1);
+      const waktu = data.rtc || new Date().toTimeString().slice(0, 8);
+      document.getElementById('rtc-time').innerText = waktu;
+      document.getElementById('sd-status').innerText = 'SD: ' + (data.sd || '--');
+
+      tempHistory.push(Number(data.suhu));
+      timeHistory.push(waktu);
+      if (tempHistory.length > maxDataPoints) {
+        tempHistory.shift();
+        timeHistory.shift();
+      }
+      drawChart();
+    }
   });
+
+  window.addEventListener('resize', drawChart);
+  window.addEventListener('blur', window.forceStop);
+  window.addEventListener('load', drawChart);
 </script>
 </body>
 </html>
