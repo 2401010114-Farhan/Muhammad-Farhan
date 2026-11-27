@@ -6,7 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#f4f6f9">
-<title>BLUEFIRE Robot Control</title>
+<title>BLUEFIRE Direct WebSocket</title>
 <style>
   * {
     box-sizing: border-box;
@@ -31,28 +31,26 @@
   }
   .header-card {
     background: white;
-    padding: 6px 12px;
+    padding: 5px 10px;
     border-radius: 10px;
     box-shadow: 0 2px 6px rgba(0,0,0,0.03);
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-shrink: 0;
+    gap: 8px;
   }
-  .header-title {
-    margin: 0;
-    color: #1e293b;
-    font-size: 14px;
-    font-weight: 800;
+  .brand-group {
     display: flex;
     align-items: center;
     gap: 6px;
   }
-  .sub-title {
-    font-size: 10px;
-    color: #94a3b8;
-    font-weight: 600;
-    margin-left: 6px;
+  .header-title {
+    margin: 0;
+    color: #1e293b;
+    font-size: 13px;
+    font-weight: 800;
+    white-space: nowrap;
   }
   .ws-badge {
     font-size: 9px;
@@ -61,10 +59,45 @@
     font-weight: 700;
     background: #fee2e2;
     color: #ef4444;
+    white-space: nowrap;
   }
   .ws-badge.connected {
     background: #dcfce7;
     color: #16a34a;
+  }
+  .conn-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: #f1f5f9;
+    padding: 2px 4px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+  }
+  .conn-input {
+    border: none;
+    background: transparent;
+    font-size: 11px;
+    font-weight: 700;
+    color: #0f172a;
+    width: 118px;
+    padding: 2px 4px;
+    outline: none;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .btn-conn {
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 8px;
+    cursor: pointer;
+  }
+  .btn-conn:active {
+    background: #1d4ed8;
   }
   .telemetry-group {
     display: flex;
@@ -76,19 +109,20 @@
     font-weight: 700;
     color: #0f172a;
     background: #e2e8f0;
-    padding: 3px 8px;
+    padding: 3px 7px;
     border-radius: 7px;
+    white-space: nowrap;
   }
   .sensor-value {
     font-size: 13px;
     font-weight: bold;
     color: #ef4444;
     background: #fee2e2;
-    padding: 3px 9px;
+    padding: 3px 8px;
     border-radius: 7px;
     display: flex;
     align-items: center;
-    gap: 4px;
+    white-space: nowrap;
   }
   .main-panel {
     flex: 1;
@@ -248,10 +282,16 @@
 <body>
 
   <div class="header-card">
-    <div style="display:flex; align-items:center;">
-      <h2 class="header-title">Robot Control <span id="fb-status" class="ws-badge">OFFLINE</span></h2>
-      <span class="sub-title">BLUEFIRE 0-DELAY</span>
+    <div class="brand-group">
+      <h2 class="header-title">BLUEFIRE</h2>
+      <span id="ws-status" class="ws-badge">OFFLINE</span>
     </div>
+
+    <div class="conn-bar">
+      <input id="esp-host" class="conn-input" type="text" value="bluefire.local" placeholder="bluefire.local / IP" />
+      <button class="btn-conn" onclick="manualConnect()">HUBUNG</button>
+    </div>
+
     <div class="telemetry-group">
       <div class="sys-badge" id="rtc-time">--:--:--</div>
       <div class="sys-badge" id="sd-status">SD: --</div>
@@ -278,8 +318,8 @@
 
       <div class="middle-action-row">
         <div class="servo-col">
-          <button class="btn-servo" onclick="ubahServo('capit', -5)">BUKA (-5&deg;)</button>
-          <button class="btn-servo" onclick="ubahServo('capit', 5)">TUTUP (+5&deg;)</button>
+          <button class="btn-servo" onclick="sendWS('O')">BUKA (-5&deg;)</button>
+          <button class="btn-servo" onclick="sendWS('C')">TUTUP (+5&deg;)</button>
         </div>
 
         <button class="btn-stop" onclick="forceStop()">
@@ -288,8 +328,8 @@
         </button>
 
         <div class="servo-col">
-          <button class="btn-servo" onclick="ubahServo('angkat', -5)">NAIK (-5&deg;)</button>
-          <button class="btn-servo" onclick="ubahServo('angkat', 5)">TURUN (+5&deg;)</button>
+          <button class="btn-servo" onclick="sendWS('U')">NAIK (-5&deg;)</button>
+          <button class="btn-servo" onclick="sendWS('D')">TURUN (+5&deg;)</button>
         </div>
       </div>
 
@@ -312,79 +352,17 @@
     </div>
   </div>
 
-<!-- Firebase Official WebSocket SDK -->
-<script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-  import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-
-  const app = initializeApp({
-    databaseURL: "https://bluefire-e512f-default-rtdb.asia-southeast1.firebasedatabase.app"
-  });
-  const db = getDatabase(app);
-
-  const cmdRef    = ref(db, "bluefire/cmd");
-  const capitRef  = ref(db, "bluefire/capit");
-  const angkatRef = ref(db, "bluefire/angkat");
-  const rootRef   = ref(db, "bluefire");
-
+<script>
+  let ws = null;
+  let reconnectTimer = null;
   let activeMoveCmd = null;
-  let posCapit = 0;
-  let posAngkat = 10;
-
   const maxDataPoints = 20;
   const tempHistory = [];
   const timeHistory = [];
 
-  function updateStatusServo() {
-    document.getElementById('cmd-text').innerText = `Capit: ${posCapit}° | Lengan: ${posAngkat}°`;
-  }
-
-  window.ubahServo = function(jenis, delta) {
-    if (jenis === 'capit') {
-      posCapit = Math.max(0, Math.min(65, posCapit + delta));
-      updateStatusServo();
-      set(capitRef, posCapit);
-    } else {
-      posAngkat = Math.max(10, Math.min(100, posAngkat + delta));
-      updateStatusServo();
-      set(angkatRef, posAngkat);
-    }
-  };
-
-  function startMove(code, btnEl) {
-    if (activeMoveCmd === code) return;
-    activeMoveCmd = code;
-    btnEl.classList.add('pressed');
-    set(cmdRef, code);
-  }
-
-  function stopMove(btnEl) {
-    if (btnEl) btnEl.classList.remove('pressed');
-    if (activeMoveCmd === null) return;
-    activeMoveCmd = null;
-    set(cmdRef, "S");
-  }
-
-  window.forceStop = function() {
-    activeMoveCmd = null;
-    document.querySelectorAll('.btn-nav').forEach(b => b.classList.remove('pressed'));
-    set(cmdRef, "S");
-  };
-
-  function bindHoldButton(id, code) {
-    const btn = document.getElementById(id);
-    btn.addEventListener('touchstart', (e) => { e.preventDefault(); startMove(code, btn); }, { passive: false });
-    btn.addEventListener('touchend', (e) => { e.preventDefault(); stopMove(btn); });
-    btn.addEventListener('touchcancel', (e) => { e.preventDefault(); stopMove(btn); });
-    btn.addEventListener('mousedown', () => startMove(code, btn));
-    btn.addEventListener('mouseup', () => stopMove(btn));
-    btn.addEventListener('mouseleave', () => stopMove(btn));
-  }
-
-  bindHoldButton('btn-maju', 'F');
-  bindHoldButton('btn-mundur', 'B');
-  bindHoldButton('btn-kiri', 'L');
-  bindHoldButton('btn-kanan', 'R');
+  const hostInput = document.getElementById('esp-host');
+  const savedHost = localStorage.getItem('bluefire_esp_host');
+  if (savedHost) hostInput.value = savedHost;
 
   function drawChart() {
     const canvas = document.getElementById('tempChart');
@@ -411,7 +389,7 @@
       ctx.fillStyle = '#94a3b8';
       ctx.font = '10px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('Menunggu data sensor suhu...', w / 2, h / 2 + 3);
+      ctx.fillText('Menunggu koneksi WebSocket ESP32...', w / 2, h / 2 + 3);
       return;
     }
 
@@ -484,36 +462,129 @@
     }
   }
 
-  // Listener WebSocket Real-Time (otomatis update tanpa polling)
-  onValue(rootRef, (snapshot) => {
-    const data = snapshot.val();
-    const badge = document.getElementById('fb-status');
-    if (!data) return;
+  function addChartPoint(tempVal, timeStr) {
+    const numTemp = parseFloat(tempVal);
+    if (isNaN(numTemp)) return;
+    tempHistory.push(numTemp);
+    timeHistory.push(timeStr);
+    if (tempHistory.length > maxDataPoints) {
+      tempHistory.shift();
+      timeHistory.shift();
+    }
+    drawChart();
+  }
 
-    if (data.online !== undefined) {
+  function manualConnect() {
+    const raw = hostInput.value.trim().replace(/^https?:\/\//, '').replace(/^ws:\/\//, '').replace(/\/.*$/, '');
+    if (!raw) return;
+    hostInput.value = raw;
+    localStorage.setItem('bluefire_esp_host', raw);
+    initWebSocket();
+  }
+
+  function initWebSocket() {
+    clearTimeout(reconnectTimer);
+    if (ws) {
+      ws.onclose = null;
+      ws.close();
+    }
+
+    const host = hostInput.value.trim() || 'bluefire.local';
+    const badge = document.getElementById('ws-status');
+    badge.innerText = 'CONNECTING';
+    badge.classList.remove('connected');
+
+    try {
+      ws = new WebSocket('ws://' + host + ':81/');
+    } catch (err) {
+      badge.innerText = 'BLOCKED HTTPS';
+      document.getElementById('cmd-text').innerText = 'Izinkan Konten Tidak Aman di Chrome!';
+      return;
+    }
+
+    ws.onopen = () => {
       badge.innerText = 'ONLINE';
       badge.classList.add('connected');
-    }
+    };
 
-    if (data.suhu !== undefined) {
-      document.getElementById('suhu').innerText = Number(data.suhu).toFixed(1);
-      const waktu = data.rtc || new Date().toTimeString().slice(0, 8);
-      document.getElementById('rtc-time').innerText = waktu;
-      document.getElementById('sd-status').innerText = 'SD: ' + (data.sd || '--');
+    ws.onclose = () => {
+      badge.innerText = 'OFFLINE';
+      badge.classList.remove('connected');
+      activeMoveCmd = null;
+      reconnectTimer = setTimeout(initWebSocket, 1500);
+    };
 
-      tempHistory.push(Number(data.suhu));
-      timeHistory.push(waktu);
-      if (tempHistory.length > maxDataPoints) {
-        tempHistory.shift();
-        timeHistory.shift();
+    ws.onerror = () => {
+      badge.innerText = 'ERR / BLOCKED';
+      badge.classList.remove('connected');
+    };
+
+    ws.onmessage = (event) => {
+      const msg = event.data;
+      if (msg.startsWith('D:')) {
+        const parts = msg.substring(2).split('|');
+        if (parts.length >= 3) {
+          document.getElementById('suhu').innerText = parts[0];
+          document.getElementById('rtc-time').innerText = parts[1];
+          document.getElementById('sd-status').innerText = 'SD: ' + parts[2];
+          addChartPoint(parts[0], parts[1]);
+        }
+      } else if (msg.startsWith('P:')) {
+        const pos = msg.substring(2).split('|');
+        if (pos.length === 2) {
+          document.getElementById('cmd-text').innerText = `Capit: ${pos[0]}° | Lengan: ${pos[1]}°`;
+        }
       }
-      drawChart();
+    };
+  }
+
+  function sendWS(code) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(code);
     }
-  });
+  }
+
+  function startMove(code, btnEl) {
+    if (activeMoveCmd === code) return;
+    activeMoveCmd = code;
+    btnEl.classList.add('pressed');
+    sendWS(code);
+  }
+
+  function stopMove(btnEl) {
+    if (btnEl) btnEl.classList.remove('pressed');
+    if (activeMoveCmd === null) return;
+    activeMoveCmd = null;
+    sendWS('S');
+  }
+
+  function forceStop() {
+    activeMoveCmd = null;
+    document.querySelectorAll('.btn-nav').forEach(b => b.classList.remove('pressed'));
+    sendWS('S');
+  }
+
+  function bindHoldButton(id, code) {
+    const btn = document.getElementById(id);
+    btn.addEventListener('touchstart', (e) => { e.preventDefault(); startMove(code, btn); }, { passive: false });
+    btn.addEventListener('touchend', (e) => { e.preventDefault(); stopMove(btn); });
+    btn.addEventListener('touchcancel', (e) => { e.preventDefault(); stopMove(btn); });
+    btn.addEventListener('mousedown', () => startMove(code, btn));
+    btn.addEventListener('mouseup', () => stopMove(btn));
+    btn.addEventListener('mouseleave', () => stopMove(btn));
+  }
+
+  bindHoldButton('btn-maju', 'F');
+  bindHoldButton('btn-mundur', 'B');
+  bindHoldButton('btn-kiri', 'L');
+  bindHoldButton('btn-kanan', 'R');
 
   window.addEventListener('resize', drawChart);
-  window.addEventListener('blur', window.forceStop);
-  window.addEventListener('load', drawChart);
+  window.addEventListener('blur', forceStop);
+  window.addEventListener('load', () => {
+    drawChart();
+    initWebSocket();
+  });
 </script>
 </body>
 </html>
