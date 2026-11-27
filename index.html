@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>BLUEFIRE Cloud Control</title>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f4f6f9;
+    touch-action: manipulation;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .header-card {
+    background: white;
+    padding: 6px 12px;
+    border-radius: 10px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .header-title {
+    margin: 0;
+    color: #1e293b;
+    font-size: 14px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .sub-title {
+    font-size: 10px;
+    color: #94a3b8;
+    font-weight: 600;
+    margin-left: 6px;
+  }
+  .ws-badge {
+    font-size: 9px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-weight: 700;
+    background: #fee2e2;
+    color: #ef4444;
+  }
+  .ws-badge.connected {
+    background: #dcfce7;
+    color: #16a34a;
+  }
+  .telemetry-group {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .sys-badge {
+    font-size: 10px;
+    font-weight: 700;
+    color: #0f172a;
+    background: #e2e8f0;
+    padding: 3px 8px;
+    border-radius: 7px;
+  }
+  .sensor-value {
+    font-size: 13px;
+    font-weight: bold;
+    color: #ef4444;
+    background: #fee2e2;
+    padding: 3px 9px;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .main-panel {
+    flex: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: stretch;
+    background: white;
+    padding: 10px 12px;
+    border-radius: 14px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    gap: 10px;
+    min-height: 0;
+  }
+  .left-controls {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    width: 21%;
+  }
+  .right-controls {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: stretch;
+    gap: 8px;
+    width: 23%;
+  }
+  .btn-nav {
+    background: #bce0fd;
+    border: none;
+    border-radius: 12px;
+    color: #0b59b3;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    transition: background 0.05s;
+  }
+  .btn-nav:active, .btn-nav.pressed {
+    background: #7cc4fa;
+    transform: scale(0.97);
+  }
+  .btn-wide { flex: 1; width: 100%; }
+  .btn-tall { flex: 1; height: 100%; }
+  .btn-nav svg {
+    width: 26px;
+    height: 26px;
+    stroke-width: 2.8;
+    stroke: currentColor;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  .center-controls {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    min-height: 0;
+  }
+  .status-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    flex-shrink: 0;
+  }
+  .status-cmd {
+    background: #f1f5f9;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 10px;
+    color: #64748b;
+    font-weight: 700;
+  }
+  .btn-hotspot {
+    border: none;
+    border-radius: 10px;
+    background: #f97316;
+    color: white;
+    font-size: 9px;
+    font-weight: 800;
+    padding: 4px 9px;
+    cursor: pointer;
+  }
+  .btn-hotspot:active {
+    background: #ea580c;
+    transform: scale(0.95);
+  }
+  .middle-action-row {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    max-width: 310px;
+    flex-shrink: 0;
+  }
+  .servo-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .btn-stop {
+    width: 72px;
+    height: 76px;
+    border-radius: 12px;
+    border: none;
+    background: #fee2e2;
+    color: #ef4444;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .btn-stop:active { transform: scale(0.95); }
+  .square-icon {
+    width: 15px;
+    height: 15px;
+    background: #ef4444;
+    border-radius: 3px;
+    margin-bottom: 5px;
+  }
+  .btn-servo {
+    height: 35px;
+    padding: 0 6px;
+    border: none;
+    border-radius: 8px;
+    background: #8b5cf6;
+    color: white;
+    font-weight: 700;
+    font-size: 10px;
+    cursor: pointer;
+    line-height: 1.1;
+  }
+  .btn-servo:active {
+    background: #7c3aed;
+    transform: scale(0.96);
+  }
+  .chart-box {
+    flex: 1;
+    width: 100%;
+    min-height: 60px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 4px 8px;
+    display: flex;
+    flex-direction: column;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    font-weight: 700;
+    color: #64748b;
+    margin-bottom: 2px;
+  }
+  #tempChart {
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+</style>
+</head>
+<body>
+
+  <div class="header-card">
+    <div style="display:flex; align-items:center;">
+      <h2 class="header-title">Robot Control <span id="fb-status" class="ws-badge">CLOUD...</span></h2>
+      <span class="sub-title">BLUEFIRE (FIREBASE)</span>
+    </div>
+    <div class="telemetry-group">
+      <div class="sys-badge" id="rtc-time">--:--:--</div>
+      <div class="sys-badge" id="sd-status">SD: --</div>
+      <div class="sensor-value">
+        <span id="suhu">--</span>&deg;C
+      </div>
+    </div>
+  </div>
+
+  <div class="main-panel">
+    <div class="left-controls">
+      <button id="btn-maju" class="btn-nav btn-wide">
+        <svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"></polyline></svg>
+      </button>
+      <button id="btn-mundur" class="btn-nav btn-wide">
+        <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      </button>
+    </div>
+
+    <div class="center-controls">
+      <div class="status-row">
+        <div class="status-cmd">
+          <span id="cmd-text">Capit: 0&deg; | Lengan: 10&deg;</span>
+        </div>
+        <button class="btn-hotspot" onclick="kirimHotspotManual()">KIRIM HOTSPOT</button>
+      </div>
+
+      <div class="middle-action-row">
+        <div class="servo-col">
+          <button class="btn-servo" onclick="ubahServo('capit', -5)">BUKA (-5&deg;)</button>
+          <button class="btn-servo" onclick="ubahServo('capit', 5)">TUTUP (+5&deg;)</button>
+        </div>
+
+        <button class="btn-stop" onclick="forceStop()">
+          <div class="square-icon"></div>
+          STOP
+        </button>
+
+        <div class="servo-col">
+          <button class="btn-servo" onclick="ubahServo('angkat', -5)">NAIK (-5&deg;)</button>
+          <button class="btn-servo" onclick="ubahServo('angkat', 5)">TURUN (+5&deg;)</button>
+        </div>
+      </div>
+
+      <div class="chart-box">
+        <div class="chart-header">
+          <span>GRAFIK SUHU (&deg;C) VS WAKTU</span>
+          <span id="chart-range">Max: -- | Min: --</span>
+        </div>
+        <canvas id="tempChart"></canvas>
+      </div>
+    </div>
+
+    <div class="right-controls">
+      <button id="btn-kiri" class="btn-nav btn-tall">
+        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      </button>
+      <button id="btn-kanan" class="btn-nav btn-tall">
+        <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+      </button>
+    </div>
+  </div>
+
+<script>
+  const FIREBASE_CTRL_URL =
+    "https://garudaoperationiot-default-rtdb.asia-southeast1.firebasedatabase.app/missions/team19/robot_ctrl.json";
+  const FIREBASE_DOSEN_URL =
+    "https://garudaoperationiot-default-rtdb.asia-southeast1.firebasedatabase.app/missions/team19.json";
+
+  let activeMoveCmd = null;
+  let posCapit = 0;
+  let posAngkat = 10;
+  let lastOnlineTick = -1;
+
+  const maxDataPoints = 20;
+  const tempHistory = [];
+  const timeHistory = [];
+
+  function patchFirebase(url, obj) {
+    return fetch(url, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(obj)
+    });
+  }
+
+  function updateStatusServo() {
+    document.getElementById('cmd-text').innerText = `Capit: ${posCapit}° | Lengan: ${posAngkat}°`;
+  }
+
+  function ubahServo(jenis, delta) {
+    if (jenis === 'capit') {
+      posCapit = Math.max(0, Math.min(65, posCapit + delta));
+      updateStatusServo();
+      patchFirebase(FIREBASE_CTRL_URL, { capit: posCapit });
+    } else {
+      posAngkat = Math.max(10, Math.min(100, posAngkat + delta));
+      updateStatusServo();
+      patchFirebase(FIREBASE_CTRL_URL, { angkat: posAngkat });
+    }
+  }
+
+  function kirimHotspotManual() {
+    document.getElementById('cmd-text').innerText = "MENGIRIM HOTSPOT...";
+    patchFirebase(FIREBASE_DOSEN_URL, { hotspot: true })
+      .then(res => {
+        if (res.ok) document.getElementById('cmd-text').innerText = "HOTSPOT TERKIRIM!";
+        else document.getElementById('cmd-text').innerText = "ERR FIREBASE: " + res.status;
+      })
+      .catch(() => {
+        document.getElementById('cmd-text').innerText = "GAGAL KONEKSI CLOUD";
+      });
+  }
+
+  function startMove(code, btnEl) {
+    if (activeMoveCmd === code) return;
+    activeMoveCmd = code;
+    btnEl.classList.add('pressed');
+    patchFirebase(FIREBASE_CTRL_URL, { cmd: code });
+  }
+
+  function stopMove(btnEl) {
+    if (btnEl) btnEl.classList.remove('pressed');
+    if (activeMoveCmd === null) return;
+    activeMoveCmd = null;
+    patchFirebase(FIREBASE_CTRL_URL, { cmd: "S" });
+  }
+
+  function forceStop() {
+    activeMoveCmd = null;
+    document.querySelectorAll('.btn-nav').forEach(b => b.classList.remove('pressed'));
+    patchFirebase(FIREBASE_CTRL_URL, { cmd: "S" });
+  }
+
+  function bindHoldButton(id, code) {
+    const btn = document.getElementById(id);
+    btn.addEventListener('touchstart', (e) => { e.preventDefault(); startMove(code, btn); }, { passive: false });
+    btn.addEventListener('touchend', (e) => { e.preventDefault(); stopMove(btn); });
+    btn.addEventListener('touchcancel', (e) => { e.preventDefault(); stopMove(btn); });
+    btn.addEventListener('mousedown', () => startMove(code, btn));
+    btn.addEventListener('mouseup', () => stopMove(btn));
+    btn.addEventListener('mouseleave', () => stopMove(btn));
+  }
+
+  bindHoldButton('btn-maju', 'F');
+  bindHoldButton('btn-mundur', 'B');
+  bindHoldButton('btn-kiri', 'L');
+  bindHoldButton('btn-kanan', 'R');
+
+  function drawChart() {
+    const canvas = document.getElementById('tempChart');
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+
+    const w = rect.width;
+    const h = rect.height;
+    const padL = 26, padR = 8, padT = 8, padB = 14;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    ctx.clearRect(0, 0, w, h);
+
+    if (tempHistory.length === 0) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Menunggu telemetri Firebase...', w / 2, h / 2 + 3);
+      return;
+    }
+
+    let minT = Math.min(...tempHistory);
+    let maxT = Math.max(...tempHistory);
+    document.getElementById('chart-range').innerText = `Max: ${maxT.toFixed(1)}°C | Min: ${minT.toFixed(1)}°C`;
+
+    if (maxT - minT < 2) {
+      minT = Math.floor(minT - 1);
+      maxT = Math.ceil(maxT + 1);
+    } else {
+      minT = Math.floor(minT - 0.5);
+      maxT = Math.ceil(maxT + 0.5);
+    }
+
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.fillStyle = '#64748b';
+    ctx.font = '8px sans-serif';
+    ctx.textAlign = 'right';
+
+    for (let i = 0; i <= 2; i++) {
+      const y = padT + (plotH * i) / 2;
+      const val = maxT - ((maxT - minT) * i) / 2;
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(w - padR, y);
+      ctx.stroke();
+      ctx.fillText(val.toFixed(0) + '°', padL - 3, y + 3);
+    }
+
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+
+    const stepX = tempHistory.length > 1 ? plotW / (tempHistory.length - 1) : 0;
+
+    tempHistory.forEach((val, idx) => {
+      const x = tempHistory.length > 1 ? padL + idx * stepX : padL + plotW / 2;
+      const y = padT + plotH - ((val - minT) / (maxT - minT)) * plotH;
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    if (tempHistory.length > 1) {
+      ctx.lineTo(padL + (tempHistory.length - 1) * stepX, padT + plotH);
+      ctx.lineTo(padL, padT + plotH);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.12)';
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#dc2626';
+    tempHistory.forEach((val, idx) => {
+      const x = tempHistory.length > 1 ? padL + idx * stepX : padL + plotW / 2;
+      const y = padT + plotH - ((val - minT) / (maxT - minT)) * plotH;
+      ctx.beginPath();
+      ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ctx.fillStyle = '#64748b';
+    ctx.font = '8px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(timeHistory[0], padL, h - 2);
+    if (timeHistory.length > 1) {
+      ctx.textAlign = 'right';
+      ctx.fillText(timeHistory[timeHistory.length - 1], w - padR, h - 2);
+    }
+  }
+
+  // Ambil telemetri suhu, waktu RTC, dan status SD dari Firebase tiap 1.5 detik
+  async function ambilTelemetri() {
+    try {
+      const res = await fetch(FIREBASE_CTRL_URL);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data) return;
+
+      const badge = document.getElementById('fb-status');
+      if (data.online !== undefined && data.online !== lastOnlineTick) {
+        lastOnlineTick = data.online;
+        badge.innerText = 'ROBOT ONLINE';
+        badge.classList.add('connected');
+      }
+
+      if (data.suhu !== undefined) {
+        document.getElementById('suhu').innerText = Number(data.suhu).toFixed(1);
+        const waktu = data.rtc || new Date().toTimeString().slice(0, 8);
+        document.getElementById('rtc-time').innerText = waktu;
+        document.getElementById('sd-status').innerText = 'SD: ' + (data.sd || '--');
+
+        tempHistory.push(Number(data.suhu));
+        timeHistory.push(waktu);
+        if (tempHistory.length > maxDataPoints) {
+          tempHistory.shift();
+          timeHistory.shift();
+        }
+        drawChart();
+      }
+    } catch (e) {
+      document.getElementById('fb-status').innerText = 'OFFLINE';
+      document.getElementById('fb-status').classList.remove('connected');
+    }
+  }
+
+  setInterval(ambilTelemetri, 1500);
+  window.addEventListener('resize', drawChart);
+  window.addEventListener('blur', forceStop);
+  window.addEventListener('load', () => {
+    drawChart();
+    ambilTelemetri();
+  });
+</script>
+</body>
+</html>
