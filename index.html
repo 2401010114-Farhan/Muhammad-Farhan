@@ -80,7 +80,7 @@
     font-size: 11px;
     font-weight: 700;
     color: #0f172a;
-    width: 118px;
+    width: 115px;
     padding: 2px 4px;
     outline: none;
     -webkit-user-select: text;
@@ -160,7 +160,6 @@
     justify-content: center;
     align-items: center;
     cursor: pointer;
-    transition: background 0.05s;
   }
   .btn-nav:active, .btn-nav.pressed {
     background: #7cc4fa;
@@ -288,7 +287,7 @@
     </div>
 
     <div class="conn-bar">
-      <input id="esp-host" class="conn-input" type="text" value="bluefire.local" placeholder="bluefire.local / IP" />
+      <input id="esp-host" class="conn-input" type="text" value="10.199.85.200" placeholder="IP ESP32" />
       <button class="btn-conn" onclick="manualConnect()">HUBUNG</button>
     </div>
 
@@ -318,18 +317,18 @@
 
       <div class="middle-action-row">
         <div class="servo-col">
-          <button class="btn-servo" onclick="sendWS('O')">BUKA (-5&deg;)</button>
-          <button class="btn-servo" onclick="sendWS('C')">TUTUP (+5&deg;)</button>
+          <button class="btn-servo" onpointerdown="sendWS('O')">BUKA (-5&deg;)</button>
+          <button class="btn-servo" onpointerdown="sendWS('C')">TUTUP (+5&deg;)</button>
         </div>
 
-        <button class="btn-stop" onclick="forceStop()">
+        <button class="btn-stop" onpointerdown="forceStop()">
           <div class="square-icon"></div>
           STOP
         </button>
 
         <div class="servo-col">
-          <button class="btn-servo" onclick="sendWS('U')">NAIK (-5&deg;)</button>
-          <button class="btn-servo" onclick="sendWS('D')">TURUN (+5&deg;)</button>
+          <button class="btn-servo" onpointerdown="sendWS('U')">NAIK (-5&deg;)</button>
+          <button class="btn-servo" onpointerdown="sendWS('D')">TURUN (+5&deg;)</button>
         </div>
       </div>
 
@@ -353,6 +352,7 @@
   </div>
 
 <script>
+  const DEFAULT_IP = "10.199.85.200";
   let ws = null;
   let reconnectTimer = null;
   let activeMoveCmd = null;
@@ -361,8 +361,8 @@
   const timeHistory = [];
 
   const hostInput = document.getElementById('esp-host');
-  const savedHost = localStorage.getItem('bluefire_esp_host');
-  if (savedHost) hostInput.value = savedHost;
+  const savedHost = localStorage.getItem('bluefire_esp_ip');
+  hostInput.value = (savedHost && savedHost !== 'bluefire.local') ? savedHost : DEFAULT_IP;
 
   function drawChart() {
     const canvas = document.getElementById('tempChart');
@@ -475,10 +475,10 @@
   }
 
   function manualConnect() {
-    const raw = hostInput.value.trim().replace(/^https?:\/\//, '').replace(/^ws:\/\//, '').replace(/\/.*$/, '');
+    const raw = hostInput.value.trim().replace(/^https?:\/\//, '').replace(/^ws:\/\//, '').replace(/[:\/].*$/, '');
     if (!raw) return;
     hostInput.value = raw;
-    localStorage.setItem('bluefire_esp_host', raw);
+    localStorage.setItem('bluefire_esp_ip', raw);
     initWebSocket();
   }
 
@@ -489,7 +489,7 @@
       ws.close();
     }
 
-    const host = hostInput.value.trim() || 'bluefire.local';
+    const host = hostInput.value.trim() || DEFAULT_IP;
     const badge = document.getElementById('ws-status');
     badge.innerText = 'CONNECTING';
     badge.classList.remove('connected');
@@ -497,8 +497,7 @@
     try {
       ws = new WebSocket('ws://' + host + ':81/');
     } catch (err) {
-      badge.innerText = 'BLOCKED HTTPS';
-      document.getElementById('cmd-text').innerText = 'Izinkan Konten Tidak Aman di Chrome!';
+      badge.innerText = 'BLOCKED';
       return;
     }
 
@@ -511,7 +510,7 @@
       badge.innerText = 'OFFLINE';
       badge.classList.remove('connected');
       activeMoveCmd = null;
-      reconnectTimer = setTimeout(initWebSocket, 1500);
+      reconnectTimer = setTimeout(initWebSocket, 1000);
     };
 
     ws.onerror = () => {
@@ -566,12 +565,19 @@
 
   function bindHoldButton(id, code) {
     const btn = document.getElementById(id);
-    btn.addEventListener('touchstart', (e) => { e.preventDefault(); startMove(code, btn); }, { passive: false });
-    btn.addEventListener('touchend', (e) => { e.preventDefault(); stopMove(btn); });
-    btn.addEventListener('touchcancel', (e) => { e.preventDefault(); stopMove(btn); });
-    btn.addEventListener('mousedown', () => startMove(code, btn));
-    btn.addEventListener('mouseup', () => stopMove(btn));
-    btn.addEventListener('mouseleave', () => stopMove(btn));
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      btn.setPointerCapture(e.pointerId);
+      startMove(code, btn);
+    });
+    btn.addEventListener('pointerup', (e) => {
+      e.preventDefault();
+      stopMove(btn);
+    });
+    btn.addEventListener('pointercancel', (e) => {
+      e.preventDefault();
+      stopMove(btn);
+    });
   }
 
   bindHoldButton('btn-maju', 'F');
