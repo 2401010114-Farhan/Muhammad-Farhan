@@ -313,9 +313,8 @@
   </div>
 
 <script>
-  // GANTI dengan URL proyek Firebase milikmu sendiri (tanpa .json di akhir)
   const BASE_CTRL =
-    "https://bluefire-e512f-default-rtdb.asia-southeast1.firebasedatabase.app/";
+    "https://bluefire-e512f-default-rtdb.asia-southeast1.firebasedatabase.app/bluefire";
   const FIREBASE_CTRL_URL = BASE_CTRL + ".json";
 
   let activeMoveCmd = null;
@@ -486,17 +485,25 @@
   }
 
   async function ambilTelemetri() {
+    const badge = document.getElementById('fb-status');
     try {
-      const res = await fetch(FIREBASE_CTRL_URL);
-      if (!res.ok) return;
+      const res = await fetch(FIREBASE_CTRL_URL, { cache: "no-store" });
+      if (!res.ok) {
+        badge.innerText = 'ERR ' + res.status;
+        badge.classList.remove('connected');
+        return;
+      }
       const data = await res.json();
-      if (!data) return;
+      if (!data) {
+        badge.innerText = 'NO DATA';
+        badge.classList.remove('connected');
+        return;
+      }
 
-      const badge = document.getElementById('fb-status');
-      if (data.online !== undefined && data.online !== lastOnlineTick) {
-        lastOnlineTick = data.online;
+      if (data.online !== undefined) {
         badge.innerText = 'ONLINE';
         badge.classList.add('connected');
+        lastOnlineTick = data.online;
       }
 
       if (data.suhu !== undefined) {
@@ -514,12 +521,12 @@
         drawChart();
       }
     } catch (e) {
-      document.getElementById('fb-status').innerText = 'OFFLINE';
-      document.getElementById('fb-status').classList.remove('connected');
+      badge.innerText = 'OFFLINE';
+      badge.classList.remove('connected');
     }
   }
 
-  setInterval(ambilTelemetri, 1800);
+  setInterval(ambilTelemetri, 1500);
   window.addEventListener('resize', drawChart);
   window.addEventListener('blur', forceStop);
   window.addEventListener('load', () => {
