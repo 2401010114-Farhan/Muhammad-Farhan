@@ -3,189 +3,593 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f4f6f9">
 <title>BLUEFIRE Control</title>
 <style>
-  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  * {
+    box-sizing: border-box;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
   html, body {
-    height: 100%; margin: 0; padding: 0; overflow: hidden;
-    font-family: sans-serif; background: #f4f6f9; touch-action: none;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f4f6f9;
+    touch-action: none;
   }
-  body { display: flex; flex-direction: column; padding: 6px 10px; gap: 6px; }
-  .header {
-    background: white; padding: 6px 10px; border-radius: 10px;
-    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  body {
+    display: flex;
+    flex-direction: column;
+    padding: 6px 10px;
+    gap: 6px;
   }
-  .badge {
-    font-size: 10px; font-weight: bold; padding: 3px 7px; border-radius: 6px;
-    background: #fee2e2; color: #ef4444;
+  .header-card {
+    background: white;
+    padding: 5px 10px;
+    border-radius: 10px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 8px;
   }
-  .badge.on { background: #dcfce7; color: #16a34a; }
-  .ip-box { display: flex; gap: 4px; }
-  .ip-box input {
-    width: 115px; padding: 4px 6px; font-size: 12px; font-weight: bold;
-    border: 1px solid #cbd5e1; border-radius: 6px; user-select: text; -webkit-user-select: text;
+  .brand-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
-  .ip-box button {
-    background: #2563eb; color: white; border: none; border-radius: 6px;
-    padding: 4px 10px; font-size: 11px; font-weight: bold;
+  .header-title {
+    margin: 0;
+    color: #1e293b;
+    font-size: 13px;
+    font-weight: 800;
+    white-space: nowrap;
   }
-  .info { display: flex; gap: 6px; align-items: center; font-size: 12px; font-weight: bold; }
-  .suhu { background: #fee2e2; color: #ef4444; padding: 4px 8px; border-radius: 6px; }
-  .panel {
-    flex: 1; background: white; border-radius: 12px; padding: 10px;
-    display: flex; justify-content: space-between; gap: 10px; min-height: 0;
+  .ws-badge {
+    font-size: 9px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-weight: 700;
+    background: #fee2e2;
+    color: #ef4444;
+    white-space: nowrap;
   }
-  .kiri, .kanan { display: flex; gap: 8px; width: 22%; }
-  .kiri { flex-direction: column; }
-  .tengah {
-    flex: 1; display: flex; flex-direction: column; justify-content: space-between;
-    align-items: center; gap: 6px;
+  .ws-badge.connected {
+    background: #dcfce7;
+    color: #16a34a;
   }
-  .btn-arah {
-    flex: 1; background: #bce0fd; border: none; border-radius: 12px;
-    font-size: 22px; font-weight: bold; color: #0b59b3;
+  .conn-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: #f1f5f9;
+    padding: 2px 4px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
   }
-  .btn-arah:active { background: #7cc4fa; }
-  .servo-row { display: flex; gap: 8px; width: 100%; max-width: 300px; }
-  .servo-col { flex: 1; display: flex; flex-direction: column; gap: 6px; }
-  .btn-servo {
-    height: 36px; border: none; border-radius: 8px;
-    background: #8b5cf6; color: white; font-size: 11px; font-weight: bold;
+  .conn-input {
+    border: none;
+    background: transparent;
+    font-size: 11px;
+    font-weight: 700;
+    color: #0f172a;
+    width: 115px;
+    padding: 2px 4px;
+    outline: none;
+    -webkit-user-select: text;
+    user-select: text;
   }
-  .btn-servo:active { background: #7c3aed; }
+  .btn-conn {
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 8px;
+    cursor: pointer;
+  }
+  .btn-conn:active {
+    background: #1d4ed8;
+  }
+  .telemetry-group {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .sys-badge {
+    font-size: 10px;
+    font-weight: 700;
+    color: #0f172a;
+    background: #e2e8f0;
+    padding: 3px 7px;
+    border-radius: 7px;
+    white-space: nowrap;
+  }
+  .sensor-value {
+    font-size: 13px;
+    font-weight: bold;
+    color: #ef4444;
+    background: #fee2e2;
+    padding: 3px 8px;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .main-panel {
+    flex: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: stretch;
+    background: white;
+    padding: 10px 12px;
+    border-radius: 14px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    gap: 10px;
+    min-height: 0;
+  }
+  .left-controls {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    width: 21%;
+  }
+  .right-controls {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: stretch;
+    gap: 8px;
+    width: 23%;
+  }
+  .btn-nav {
+    background: #bce0fd;
+    border: none;
+    border-radius: 12px;
+    color: #0b59b3;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+  }
+  .btn-nav:active, .btn-nav.pressed {
+    background: #7cc4fa;
+    transform: scale(0.97);
+  }
+  .btn-wide { flex: 1; width: 100%; }
+  .btn-tall { flex: 1; height: 100%; }
+  .btn-nav svg {
+    width: 26px;
+    height: 26px;
+    stroke-width: 2.8;
+    stroke: currentColor;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  .center-controls {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    min-height: 0;
+  }
+  .status-cmd {
+    background: #f1f5f9;
+    padding: 3px 12px;
+    border-radius: 12px;
+    font-size: 10px;
+    color: #64748b;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .middle-action-row {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    max-width: 310px;
+    flex-shrink: 0;
+  }
+  .servo-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
   .btn-stop {
-    width: 72px; border: none; border-radius: 10px;
-    background: #fee2e2; color: #ef4444; font-weight: bold; font-size: 12px;
+    width: 72px;
+    height: 76px;
+    border-radius: 12px;
+    border: none;
+    background: #fee2e2;
+    color: #ef4444;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
   }
-  .chart-wrap {
-    flex: 1; width: 100%; background: #f8fafc; border: 1px solid #e2e8f0;
-    border-radius: 8px; padding: 4px; min-height: 50px;
+  .btn-stop:active { transform: scale(0.95); }
+  .square-icon {
+    width: 15px;
+    height: 15px;
+    background: #ef4444;
+    border-radius: 3px;
+    margin-bottom: 5px;
   }
-  canvas { width: 100%; height: 100%; display: block; }
+  .btn-servo {
+    height: 35px;
+    padding: 0 6px;
+    border: none;
+    border-radius: 8px;
+    background: #8b5cf6;
+    color: white;
+    font-weight: 700;
+    font-size: 10px;
+    cursor: pointer;
+    line-height: 1.1;
+  }
+  .btn-servo:active {
+    background: #7c3aed;
+    transform: scale(0.96);
+  }
+  .chart-box {
+    flex: 1;
+    width: 100%;
+    min-height: 60px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 4px 8px;
+    display: flex;
+    flex-direction: column;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    font-weight: 700;
+    color: #64748b;
+    margin-bottom: 2px;
+  }
+  #tempChart {
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
 </style>
 </head>
 <body>
 
-  <div class="header">
-    <div>
-      <b>BLUEFIRE</b>
-      <span id="status" class="badge">OFFLINE</span>
+  <div class="header-card">
+    <div class="brand-group">
+      <h2 class="header-title">BLUEFIRE</h2>
+      <span id="ws-status" class="ws-badge">OFFLINE</span>
     </div>
-    <div class="ip-box">
-      <input id="ip" type="text" placeholder="IP ESP32">
-      <button onclick="connectWS()">HUBUNG</button>
+
+    <div class="conn-bar">
+      <input id="esp-host" class="conn-input" type="text" placeholder="Ketik IP ESP32" />
+      <button class="btn-conn" onclick="manualConnect()">HUBUNG</button>
     </div>
-    <div class="info">
-      <span id="jam">--:--:--</span>
-      <span id="sd">SD: --</span>
-      <span class="suhu"><span id="suhu">--</span>&deg;C</span>
+
+    <div class="telemetry-group">
+      <div class="sys-badge" id="rtc-time">--:--:--</div>
+      <div class="sys-badge" id="sd-status">SD: --</div>
+      <div class="sensor-value">
+        <span id="suhu">--</span>&deg;C
+      </div>
     </div>
   </div>
 
-  <div class="panel">
-    <div class="kiri">
-      <button id="btnF" class="btn-arah">&#9650;</button>
-      <button id="btnB" class="btn-arah">&#9660;</button>
+  <div class="main-panel">
+    <div class="left-controls">
+      <button id="btn-maju" class="btn-nav btn-wide">
+        <svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"></polyline></svg>
+      </button>
+      <button id="btn-mundur" class="btn-nav btn-wide">
+        <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      </button>
     </div>
 
-    <div class="tengah">
-      <div style="font-size:11px; font-weight:bold; color:#475569;" id="pos">Capit: 0&deg; | Lengan: 10&deg;</div>
-      <div class="servo-row">
+    <div class="center-controls">
+      <div class="status-cmd">
+        <span id="cmd-text">Capit: 0&deg; | Lengan: 10&deg;</span>
+      </div>
+
+      <div class="middle-action-row">
         <div class="servo-col">
-          <button class="btn-servo" onpointerdown="kirim('O')">BUKA</button>
-          <button class="btn-servo" onpointerdown="kirim('C')">TUTUP</button>
+          <button class="btn-servo" onpointerdown="sendWS('O')">BUKA (-5&deg;)</button>
+          <button class="btn-servo" onpointerdown="sendWS('C')">TUTUP (+5&deg;)</button>
         </div>
-        <button class="btn-stop" onpointerdown="kirim('S')">STOP</button>
+
+        <button class="btn-stop" onpointerdown="forceStop()">
+          <div class="square-icon"></div>
+          STOP
+        </button>
+
         <div class="servo-col">
-          <button class="btn-servo" onpointerdown="kirim('U')">NAIK</button>
-          <button class="btn-servo" onpointerdown="kirim('D')">TURUN</button>
+          <button class="btn-servo" onpointerdown="sendWS('U')">NAIK (-5&deg;)</button>
+          <button class="btn-servo" onpointerdown="sendWS('D')">TURUN (+5&deg;)</button>
         </div>
       </div>
-      <div class="chart-wrap">
-        <canvas id="chart"></canvas>
+
+      <div class="chart-box">
+        <div class="chart-header">
+          <span>GRAFIK SUHU (&deg;C) VS WAKTU</span>
+          <span id="chart-range">Max: -- | Min: --</span>
+        </div>
+        <canvas id="tempChart"></canvas>
       </div>
     </div>
 
-    <div class="kanan">
-      <button id="btnL" class="btn-arah">&#9664;</button>
-      <button id="btnR" class="btn-arah">&#9654;</button>
+    <div class="right-controls">
+      <button id="btn-kiri" class="btn-nav btn-tall">
+        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      </button>
+      <button id="btn-kanan" class="btn-nav btn-tall">
+        <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+      </button>
     </div>
   </div>
 
 <script>
   let ws = null;
-  const dataSuhu = [];
-  const ipInput = document.getElementById('ip');
-  ipInput.value = localStorage.getItem('esp_ip') || '';
+  let reconnectTimer = null;
+  let activeMoveCmd = null;
+  const maxDataPoints = 20;
+  const tempHistory = [];
+  const timeHistory = [];
 
-  function connectWS() {
-    const ip = ipInput.value.trim();
-    if (!ip) return;
-    localStorage.setItem('esp_ip', ip);
+  const hostInput = document.getElementById('esp-host');
+  const savedHost = localStorage.getItem('esp_ip');
+  if (savedHost) hostInput.value = savedHost;
 
-    if (ws) ws.close();
-    const st = document.getElementById('status');
-    st.innerText = 'CONNECTING';
-    st.className = 'badge';
+  function drawChart() {
+    const canvas = document.getElementById('tempChart');
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
 
-    ws = new WebSocket('ws://' + ip + ':81/');
-    ws.onopen = () => { st.innerText = 'ONLINE'; st.className = 'badge on'; };
-    ws.onclose = () => { st.innerText = 'OFFLINE'; st.className = 'badge'; };
-    ws.onerror = () => { st.innerText = 'ERROR'; st.className = 'badge'; };
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
 
-    ws.onmessage = (e) => {
-      if (e.data.startsWith('D:')) {
-        const p = e.data.substring(2).split('|');
-        document.getElementById('suhu').innerText = p[0];
-        document.getElementById('jam').innerText = p[1];
-        document.getElementById('sd').innerText = 'SD: ' + p[2];
-        document.getElementById('pos').innerText = `Capit: ${p[3]}° | Lengan: ${p[4]}°`;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
 
-        dataSuhu.push(parseFloat(p[0]));
-        if (dataSuhu.length > 20) dataSuhu.shift();
-        gambarGrafik();
+    const w = rect.width;
+    const h = rect.height;
+    const padL = 26, padR = 8, padT = 8, padB = 14;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    ctx.clearRect(0, 0, w, h);
+
+    if (tempHistory.length === 0) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Menunggu koneksi WebSocket ESP32...', w / 2, h / 2 + 3);
+      return;
+    }
+
+    let minT = Math.min(...tempHistory);
+    let maxT = Math.max(...tempHistory);
+    document.getElementById('chart-range').innerText = `Max: ${maxT.toFixed(1)}°C | Min: ${minT.toFixed(1)}°C`;
+
+    if (maxT - minT < 2) {
+      minT = Math.floor(minT - 1);
+      maxT = Math.ceil(maxT + 1);
+    } else {
+      minT = Math.floor(minT - 0.5);
+      maxT = Math.ceil(maxT + 0.5);
+    }
+
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.fillStyle = '#64748b';
+    ctx.font = '8px sans-serif';
+    ctx.textAlign = 'right';
+
+    for (let i = 0; i <= 2; i++) {
+      const y = padT + (plotH * i) / 2;
+      const val = maxT - ((maxT - minT) * i) / 2;
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(w - padR, y);
+      ctx.stroke();
+      ctx.fillText(val.toFixed(0) + '°', padL - 3, y + 3);
+    }
+
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+
+    const stepX = tempHistory.length > 1 ? plotW / (tempHistory.length - 1) : 0;
+
+    tempHistory.forEach((val, idx) => {
+      const x = tempHistory.length > 1 ? padL + idx * stepX : padL + plotW / 2;
+      const y = padT + plotH - ((val - minT) / (maxT - minT)) * plotH;
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    if (tempHistory.length > 1) {
+      ctx.lineTo(padL + (tempHistory.length - 1) * stepX, padT + plotH);
+      ctx.lineTo(padL, padT + plotH);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.12)';
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#dc2626';
+    tempHistory.forEach((val, idx) => {
+      const x = tempHistory.length > 1 ? padL + idx * stepX : padL + plotW / 2;
+      const y = padT + plotH - ((val - minT) / (maxT - minT)) * plotH;
+      ctx.beginPath();
+      ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ctx.fillStyle = '#64748b';
+    ctx.font = '8px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(timeHistory[0], padL, h - 2);
+    if (timeHistory.length > 1) {
+      ctx.textAlign = 'right';
+      ctx.fillText(timeHistory[timeHistory.length - 1], w - padR, h - 2);
+    }
+  }
+
+  function addChartPoint(tempVal, timeStr) {
+    const numTemp = parseFloat(tempVal);
+    if (isNaN(numTemp)) return;
+    tempHistory.push(numTemp);
+    timeHistory.push(timeStr);
+    if (tempHistory.length > maxDataPoints) {
+      tempHistory.shift();
+      timeHistory.shift();
+    }
+    drawChart();
+  }
+
+  function manualConnect() {
+    const raw = hostInput.value.trim().replace(/^https?:\/\//, '').replace(/^ws:\/\//, '').replace(/[:\/].*$/, '');
+    if (!raw) return;
+    hostInput.value = raw;
+    localStorage.setItem('esp_ip', raw);
+    initWebSocket();
+  }
+
+  function initWebSocket() {
+    clearTimeout(reconnectTimer);
+    if (ws) {
+      ws.onclose = null;
+      ws.close();
+    }
+
+    const host = hostInput.value.trim();
+    if (!host) return;
+
+    const badge = document.getElementById('ws-status');
+    badge.innerText = 'CONNECTING';
+    badge.classList.remove('connected');
+
+    try {
+      ws = new WebSocket('ws://' + host + ':81/');
+    } catch (err) {
+      badge.innerText = 'BLOCKED';
+      return;
+    }
+
+    ws.onopen = () => {
+      badge.innerText = 'ONLINE';
+      badge.classList.add('connected');
+    };
+
+    ws.onclose = () => {
+      badge.innerText = 'OFFLINE';
+      badge.classList.remove('connected');
+      activeMoveCmd = null;
+      reconnectTimer = setTimeout(initWebSocket, 1000);
+    };
+
+    ws.onerror = () => {
+      badge.innerText = 'ERR / BLOCKED';
+      badge.classList.remove('connected');
+    };
+
+    ws.onmessage = (event) => {
+      const msg = event.data;
+      if (msg.startsWith('D:')) {
+        const parts = msg.substring(2).split('|');
+        if (parts.length >= 5) {
+          document.getElementById('suhu').innerText = parts[0];
+          document.getElementById('rtc-time').innerText = parts[1];
+          document.getElementById('sd-status').innerText = 'SD: ' + parts[2];
+          document.getElementById('cmd-text').innerText = `Capit: ${parts[3]}° | Lengan: ${parts[4]}°`;
+          addChartPoint(parts[0], parts[1]);
+        }
       }
     };
   }
 
-  function kirim(cmd) {
-    if (ws && ws.readyState === WebSocket.OPEN) ws.send(cmd);
+  function sendWS(code) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(code);
+    }
   }
 
-  function tombolTahan(id, cmd) {
+  function startMove(code, btnEl) {
+    if (activeMoveCmd === code) return;
+    activeMoveCmd = code;
+    btnEl.classList.add('pressed');
+    sendWS(code);
+  }
+
+  function stopMove(btnEl) {
+    if (btnEl) btnEl.classList.remove('pressed');
+    if (activeMoveCmd === null) return;
+    activeMoveCmd = null;
+    sendWS('S');
+  }
+
+  function forceStop() {
+    activeMoveCmd = null;
+    document.querySelectorAll('.btn-nav').forEach(b => b.classList.remove('pressed'));
+    sendWS('S');
+  }
+
+  function bindHoldButton(id, code) {
     const btn = document.getElementById(id);
-    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); kirim(cmd); });
-    btn.addEventListener('pointerup', (e) => { e.preventDefault(); kirim('S'); });
-    btn.addEventListener('pointercancel', (e) => { e.preventDefault(); kirim('S'); });
-  }
-
-  tombolTahan('btnF', 'F');
-  tombolTahan('btnB', 'B');
-  tombolTahan('btnL', 'L');
-  tombolTahan('btnR', 'R');
-
-  function gambarGrafik() {
-    const c = document.getElementById('chart');
-    const ctx = c.getContext('2d');
-    c.width = c.clientWidth;
-    c.height = c.clientHeight;
-    ctx.clearRect(0, 0, c.width, c.height);
-    if (dataSuhu.length < 2) return;
-
-    const min = Math.min(...dataSuhu) - 1;
-    const max = Math.max(...dataSuhu) + 1;
-    ctx.strokeStyle = '#ef4444';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    dataSuhu.forEach((v, i) => {
-      const x = (i / (dataSuhu.length - 1)) * c.width;
-      const y = c.height - ((v - min) / (max - min)) * c.height;
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      btn.setPointerCapture(e.pointerId);
+      startMove(code, btn);
     });
-    ctx.stroke();
+    btn.addEventListener('pointerup', (e) => {
+      e.preventDefault();
+      stopMove(btn);
+    });
+    btn.addEventListener('pointercancel', (e) => {
+      e.preventDefault();
+      stopMove(btn);
+    });
   }
 
-  if (ipInput.value) connectWS();
+  bindHoldButton('btn-maju', 'F');
+  bindHoldButton('btn-mundur', 'B');
+  bindHoldButton('btn-kiri', 'L');
+  bindHoldButton('btn-kanan', 'R');
+
+  window.addEventListener('resize', drawChart);
+  window.addEventListener('blur', forceStop);
+  window.addEventListener('load', () => {
+    drawChart();
+    if (hostInput.value.trim()) {
+      initWebSocket();
+    }
+  });
 </script>
 </body>
 </html>
