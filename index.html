@@ -127,7 +127,7 @@
     justify-content: space-between;
     align-items: stretch;
     background: white;
-    padding: 10px 12px;
+    padding: 8px 12px;
     border-radius: 14px;
     box-shadow: 0 2px 8px rgba(0,0,0,0.03);
     gap: 10px;
@@ -188,29 +188,55 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 5px;
     flex-wrap: wrap;
     flex-shrink: 0;
   }
   .status-cmd {
     background: #f1f5f9;
-    padding: 3px 10px;
-    border-radius: 12px;
-    font-size: 10px;
-    color: #64748b;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 9.5px;
+    color: #475569;
     font-weight: 700;
   }
   .fb-badge {
     background: #f1f5f9;
     color: #64748b;
-    padding: 3px 10px;
-    border-radius: 12px;
-    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 9.5px;
     font-weight: 700;
   }
   .fb-badge.sent {
     background: #dcfce7;
     color: #15803d;
+  }
+  /* Baris Pemilih Kecepatan */
+  .speed-row {
+    display: flex;
+    gap: 6px;
+    width: 100%;
+    max-width: 310px;
+    flex-shrink: 0;
+  }
+  .btn-speed {
+    flex: 1;
+    height: 24px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 7px;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 9.5px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+  .btn-speed.active {
+    background: #0284c7;
+    border-color: #0284c7;
+    color: white;
+    box-shadow: 0 2px 5px rgba(2, 132, 199, 0.3);
   }
   .middle-action-row {
     display: flex;
@@ -225,11 +251,11 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
   }
   .btn-stop {
-    width: 72px;
-    height: 76px;
+    width: 68px;
+    height: 68px;
     border-radius: 12px;
     border: none;
     background: #fee2e2;
@@ -245,21 +271,21 @@
   }
   .btn-stop:active { transform: scale(0.95); }
   .square-icon {
-    width: 15px;
-    height: 15px;
+    width: 14px;
+    height: 14px;
     background: #ef4444;
     border-radius: 3px;
-    margin-bottom: 5px;
+    margin-bottom: 4px;
   }
   .btn-servo {
-    height: 35px;
+    height: 31.5px;
     padding: 0 6px;
     border: none;
     border-radius: 8px;
     background: #8b5cf6;
     color: white;
     font-weight: 700;
-    font-size: 10px;
+    font-size: 9.5px;
     cursor: pointer;
     line-height: 1.1;
   }
@@ -270,21 +296,21 @@
   .chart-box {
     flex: 1;
     width: 100%;
-    min-height: 55px;
+    min-height: 45px;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 10px;
-    padding: 4px 8px;
+    padding: 3px 8px;
     display: flex;
     flex-direction: column;
   }
   .chart-header {
     display: flex;
     justify-content: space-between;
-    font-size: 9px;
+    font-size: 8.5px;
     font-weight: 700;
     color: #64748b;
-    margin-bottom: 2px;
+    margin-bottom: 1px;
   }
   #tempChart {
     flex: 1;
@@ -304,7 +330,7 @@
       <span id="server-status" class="ws-badge">CONNECTING</span>
     </div>
 
-    <div class="server-tag">TEAM 19 | SERVER MODE</div>
+    <div class="server-tag">TEAM 19 | FAST SERVER</div>
 
     <div class="telemetry-group">
       <div class="sys-badge" id="rtc-time">--:--:--</div>
@@ -331,6 +357,12 @@
           <span id="cmd-text">Capit: 0&deg; | Lengan: 115&deg;</span>
         </div>
         <div id="fb-status" class="fb-badge">Team 19: Menunggu (&ge;45&deg;C)</div>
+      </div>
+
+      <div class="speed-row">
+        <button id="spd-1" class="btn-speed" onpointerdown="setSpeedMode(1)">1 PELAN</button>
+        <button id="spd-2" class="btn-speed" onpointerdown="setSpeedMode(2)">2 SEDANG</button>
+        <button id="spd-3" class="btn-speed active" onpointerdown="setSpeedMode(3)">3 CEPAT</button>
       </div>
 
       <div class="middle-action-row">
@@ -370,20 +402,22 @@
   </div>
 
 <script>
-  // GANTI URL INI AGAR SAMA DENGAN myFirebaseBase DI KODE ESP32 ANDA
-  const BASE_DB = "https://bluefire-e512f-default-rtdb.asia-southeast1.firebasedatabase.app/bluefire";
+  const BASE_DB       = "https://bluefire-e512f-default-rtdb.asia-southeast1.firebasedatabase.app/bluefire";
   const CONTROL_URL   = BASE_DB + "/control.json";
   const TELEMETRY_URL = BASE_DB + "/telemetry.json";
 
-  let currentCmd    = "S";
-  let posCapit      = 0;
-  let posAngkat     = 115;
+  let currentCmd       = "S";
+  let posCapit         = 0;
+  let posAngkat        = 115;
+  let speedMode        = 3; // 1: Pelan, 2: Sedang, 3: Cepat
   let lastHotspotState = false;
-  let toastTimer    = null;
+  let toastTimer       = null;
+  let isSending        = false;
+  let pendingSync      = false;
 
   const maxDataPoints = 20;
-  const tempHistory = [];
-  const timeHistory = [];
+  const tempHistory   = [];
+  const timeHistory   = [];
 
   function showToast(text) {
     const toast = document.getElementById('toast');
@@ -399,26 +433,44 @@
     document.getElementById('cmd-text').innerText = `Capit: ${posCapit}° | Lengan: ${posAngkat}°`;
   }
 
+  function setSpeedMode(mode) {
+    speedMode = mode;
+    document.querySelectorAll('.btn-speed').forEach(btn => btn.classList.remove('active'));
+    document.getElementById('spd-' + mode).classList.add('active');
+    syncControlToServer();
+  }
+
   async function syncControlToServer() {
+    if (isSending) {
+      pendingSync = true;
+      return;
+    }
+    isSending = true;
     const badge = document.getElementById('server-status');
+
     try {
-      const res = await fetch(CONTROL_URL, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          cmd: currentCmd,
-          capit: posCapit,
-          angkat: posAngkat,
-          ts: Date.now()
-        })
-      });
-      if (res.ok) {
-        badge.innerText = "SERVER ONLINE";
-        badge.classList.add("connected");
-      }
+      do {
+        pendingSync = false;
+        const res = await fetch(CONTROL_URL, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            cmd: currentCmd,
+            capit: posCapit,
+            angkat: posAngkat,
+            speed: speedMode
+          })
+        });
+        if (res.ok) {
+          badge.innerText = "SERVER ONLINE";
+          badge.classList.add("connected");
+        }
+      } while (pendingSync);
     } catch (e) {
       badge.innerText = "SERVER OFFLINE";
       badge.classList.remove("connected");
+    } finally {
+      isSending = false;
     }
   }
 
@@ -527,107 +579,4 @@
     const w = rect.width;
     const h = rect.height;
     const padL = 26, padR = 8, padT = 8, padB = 14;
-    const plotW = w - padL - padR;
-    const plotH = h - padT - padB;
-
-    ctx.clearRect(0, 0, w, h);
-
-    if (tempHistory.length === 0) {
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = '10px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('Menunggu data suhu dari Server Firebase...', w / 2, h / 2 + 3);
-      return;
-    }
-
-    let minT = Math.min(...tempHistory);
-    let maxT = Math.max(...tempHistory);
-    document.getElementById('chart-range').innerText = `Max: ${maxT.toFixed(1)}°C | Min: ${minT.toFixed(1)}°C`;
-
-    if (maxT - minT < 2) {
-      minT = Math.floor(minT - 1);
-      maxT = Math.ceil(maxT + 1);
-    } else {
-      minT = Math.floor(minT - 0.5);
-      maxT = Math.ceil(maxT + 0.5);
-    }
-
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 1;
-    ctx.fillStyle = '#64748b';
-    ctx.font = '8px sans-serif';
-    ctx.textAlign = 'right';
-
-    for (let i = 0; i <= 2; i++) {
-      const y = padT + (plotH * i) / 2;
-      const val = maxT - ((maxT - minT) * i) / 2;
-      ctx.beginPath();
-      ctx.moveTo(padL, y);
-      ctx.lineTo(w - padR, y);
-      ctx.stroke();
-      ctx.fillText(val.toFixed(0) + '°', padL - 3, y + 3);
-    }
-
-    ctx.strokeStyle = '#ef4444';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-
-    const stepX = tempHistory.length > 1 ? plotW / (tempHistory.length - 1) : 0;
-
-    tempHistory.forEach((val, idx) => {
-      const x = tempHistory.length > 1 ? padL + idx * stepX : padL + plotW / 2;
-      const y = padT + plotH - ((val - minT) / (maxT - minT)) * plotH;
-      if (idx === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-
-    if (tempHistory.length > 1) {
-      ctx.lineTo(padL + (tempHistory.length - 1) * stepX, padT + plotH);
-      ctx.lineTo(padL, padT + plotH);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.12)';
-      ctx.fill();
-    }
-
-    ctx.fillStyle = '#dc2626';
-    tempHistory.forEach((val, idx) => {
-      const x = tempHistory.length > 1 ? padL + idx * stepX : padL + plotW / 2;
-      const y = padT + plotH - ((val - minT) / (maxT - minT)) * plotH;
-      ctx.beginPath();
-      ctx.arc(x, y, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    ctx.fillStyle = '#64748b';
-    ctx.font = '8px sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(timeHistory[0], padL, h - 2);
-    if (timeHistory.length > 1) {
-      ctx.textAlign = 'right';
-      ctx.fillText(timeHistory[timeHistory.length - 1], w - padR, h - 2);
-    }
-  }
-
-  function addChartPoint(tempVal, timeStr) {
-    if (isNaN(tempVal)) return;
-    tempHistory.push(tempVal);
-    timeHistory.push(timeStr);
-    if (tempHistory.length > maxDataPoints) {
-      tempHistory.shift();
-      timeHistory.shift();
-    }
-    drawChart();
-  }
-
-  window.addEventListener('resize', drawChart);
-  window.addEventListener('blur', forceStop);
-  window.addEventListener('load', () => {
-    drawChart();
-    syncControlToServer();
-    pollTelemetryFromServer();
-    setInterval(pollTelemetryFromServer, 1000);
-  });
-</script>
-</body>
-</html>
+    const plotW = w - padL -
