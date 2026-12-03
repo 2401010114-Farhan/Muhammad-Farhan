@@ -6,7 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#f4f6f9">
-<title>BLUEFIRE Control</title>
+<title>BLUEFIRE Control - Team 19</title>
 <style>
   * {
     box-sizing: border-box;
@@ -29,7 +29,6 @@
     padding: 6px 10px;
     gap: 6px;
   }
-  /* Popup Notifikasi Firebase */
   .toast-notif {
     position: fixed;
     top: 46px;
@@ -52,11 +51,6 @@
     opacity: 1;
     transform: translateX(-50%) translateY(0);
   }
-  .toast-notif.error {
-    background: #dc2626;
-    box-shadow: 0 4px 12px rgba(220, 38, 38, 0.35);
-  }
-
   .header-card {
     background: white;
     padding: 5px 10px;
@@ -93,39 +87,14 @@
     background: #dcfce7;
     color: #16a34a;
   }
-  .conn-bar {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    background: #f1f5f9;
-    padding: 2px 4px;
-    border-radius: 8px;
-    border: 1px solid #cbd5e1;
-  }
-  .conn-input {
-    border: none;
-    background: transparent;
-    font-size: 11px;
-    font-weight: 700;
-    color: #0f172a;
-    width: 115px;
-    padding: 2px 4px;
-    outline: none;
-    -webkit-user-select: text;
-    user-select: text;
-  }
-  .btn-conn {
-    background: #2563eb;
-    color: white;
-    border: none;
-    border-radius: 6px;
+  .server-tag {
     font-size: 10px;
     font-weight: 700;
+    color: #1d4ed8;
+    background: #dbeafe;
     padding: 3px 8px;
-    cursor: pointer;
-  }
-  .btn-conn:active {
-    background: #1d4ed8;
+    border-radius: 7px;
+    white-space: nowrap;
   }
   .telemetry-group {
     display: flex;
@@ -243,10 +212,6 @@
     background: #dcfce7;
     color: #15803d;
   }
-  .fb-badge.err {
-    background: #fee2e2;
-    color: #b91c1c;
-  }
   .middle-action-row {
     display: flex;
     align-items: stretch;
@@ -331,18 +296,15 @@
 </head>
 <body>
 
-  <div id="toast" class="toast-notif">Hotspot &amp; Suhu Terkirim ke Firebase!</div>
+  <div id="toast" class="toast-notif">HOTSPOT TERKIRIM KE TEAM 19!</div>
 
   <div class="header-card">
     <div class="brand-group">
       <h2 class="header-title">BLUEFIRE</h2>
-      <span id="ws-status" class="ws-badge">OFFLINE</span>
+      <span id="server-status" class="ws-badge">CONNECTING</span>
     </div>
 
-    <div class="conn-bar">
-      <input id="esp-host" class="conn-input" type="text" placeholder="Ketik IP ESP32" />
-      <button class="btn-conn" onclick="manualConnect()">HUBUNG</button>
-    </div>
+    <div class="server-tag">TEAM 19 | SERVER MODE</div>
 
     <div class="telemetry-group">
       <div class="sys-badge" id="rtc-time">--:--:--</div>
@@ -366,15 +328,15 @@
     <div class="center-controls">
       <div class="top-info-row">
         <div class="status-cmd">
-          <span id="cmd-text">Capit: 0&deg; | Lengan: 120&deg;</span>
+          <span id="cmd-text">Capit: 0&deg; | Lengan: 115&deg;</span>
         </div>
-        <div id="fb-status" class="fb-badge">FB: Menunggu (&ge;45&deg;C)</div>
+        <div id="fb-status" class="fb-badge">Team 19: Menunggu (&ge;45&deg;C)</div>
       </div>
 
       <div class="middle-action-row">
         <div class="servo-col">
-          <button class="btn-servo" onpointerdown="sendWS('O')">BUKA (-5&deg;)</button>
-          <button class="btn-servo" onpointerdown="sendWS('C')">TUTUP (+5&deg;)</button>
+          <button class="btn-servo" onpointerdown="ubahServo('capit', -5)">BUKA (-5&deg;)</button>
+          <button class="btn-servo" onpointerdown="ubahServo('capit', 5)">TUTUP (+5&deg;)</button>
         </div>
 
         <button class="btn-stop" onpointerdown="forceStop()">
@@ -383,8 +345,8 @@
         </button>
 
         <div class="servo-col">
-          <button class="btn-servo" onpointerdown="sendWS('U')">NAIK (+5&deg;)</button>
-          <button class="btn-servo" onpointerdown="sendWS('D')">TURUN (-5&deg;)</button>
+          <button class="btn-servo" onpointerdown="ubahServo('angkat', 5)">NAIK (+5&deg;)</button>
+          <button class="btn-servo" onpointerdown="ubahServo('angkat', -5)">TURUN (-5&deg;)</button>
         </div>
       </div>
 
@@ -408,27 +370,145 @@
   </div>
 
 <script>
-  let ws = null;
-  let reconnectTimer = null;
-  let toastTimer = null;
-  let activeMoveCmd = null;
+  // GANTI URL INI AGAR SAMA DENGAN myFirebaseBase DI KODE ESP32 ANDA
+  const BASE_DB = "https://GANTI_DENGAN_URL_FIREBASE_ANDA.firebasedatabase.app/bluefire";
+  const CONTROL_URL   = BASE_DB + "/control.json";
+  const TELEMETRY_URL = BASE_DB + "/telemetry.json";
+
+  let currentCmd    = "S";
+  let posCapit      = 0;
+  let posAngkat     = 115;
+  let lastHotspotState = false;
+  let toastTimer    = null;
+
   const maxDataPoints = 20;
   const tempHistory = [];
   const timeHistory = [];
 
-  const hostInput = document.getElementById('esp-host');
-  const savedHost = localStorage.getItem('esp_ip');
-  if (savedHost) hostInput.value = savedHost;
-
-  function showToast(text, isError = false) {
+  function showToast(text) {
     const toast = document.getElementById('toast');
     toast.innerText = text;
-    toast.classList.toggle('error', isError);
     toast.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       toast.classList.remove('show');
     }, 3000);
+  }
+
+  function updateServoLabel() {
+    document.getElementById('cmd-text').innerText = `Capit: ${posCapit}° | Lengan: ${posAngkat}°`;
+  }
+
+  async function syncControlToServer() {
+    const badge = document.getElementById('server-status');
+    try {
+      const res = await fetch(CONTROL_URL, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cmd: currentCmd,
+          capit: posCapit,
+          angkat: posAngkat,
+          ts: Date.now()
+        })
+      });
+      if (res.ok) {
+        badge.innerText = "SERVER ONLINE";
+        badge.classList.add("connected");
+      }
+    } catch (e) {
+      badge.innerText = "SERVER OFFLINE";
+      badge.classList.remove("connected");
+    }
+  }
+
+  function ubahServo(jenis, delta) {
+    if (jenis === 'capit') {
+      posCapit = Math.max(0, Math.min(75, posCapit + delta));
+    } else if (jenis === 'angkat') {
+      posAngkat = Math.max(15, Math.min(115, posAngkat + delta));
+    }
+    updateServoLabel();
+    syncControlToServer();
+  }
+
+  function startMove(code, btnEl) {
+    if (currentCmd === code) return;
+    currentCmd = code;
+    btnEl.classList.add('pressed');
+    syncControlToServer();
+  }
+
+  function stopMove(btnEl) {
+    if (btnEl) btnEl.classList.remove('pressed');
+    if (currentCmd === 'S') return;
+    currentCmd = 'S';
+    syncControlToServer();
+  }
+
+  function forceStop() {
+    currentCmd = 'S';
+    document.querySelectorAll('.btn-nav').forEach(b => b.classList.remove('pressed'));
+    syncControlToServer();
+  }
+
+  function bindHoldButton(id, code) {
+    const btn = document.getElementById(id);
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      btn.setPointerCapture(e.pointerId);
+      startMove(code, btn);
+    });
+    btn.addEventListener('pointerup', (e) => {
+      e.preventDefault();
+      stopMove(btn);
+    });
+    btn.addEventListener('pointercancel', (e) => {
+      e.preventDefault();
+      stopMove(btn);
+    });
+  }
+
+  bindHoldButton('btn-maju', 'F');
+  bindHoldButton('btn-mundur', 'B');
+  bindHoldButton('btn-kiri', 'L');
+  bindHoldButton('btn-kanan', 'R');
+
+  async function pollTelemetryFromServer() {
+    const badge = document.getElementById('server-status');
+    try {
+      const res = await fetch(TELEMETRY_URL);
+      if (!res.ok) return;
+      const data = await res.json();
+      badge.innerText = "SERVER ONLINE";
+      badge.classList.add("connected");
+
+      if (!data) return;
+      if (data.suhu !== undefined) {
+        const suhuNum = Number(data.suhu);
+        document.getElementById('suhu').innerText = suhuNum.toFixed(1);
+        addChartPoint(suhuNum, data.jam || '');
+      }
+      if (data.jam) document.getElementById('rtc-time').innerText = data.jam;
+      if (data.sd)  document.getElementById('sd-status').innerText = 'SD: ' + data.sd;
+
+      const fbBadge = document.getElementById('fb-status');
+      if (data.hotspot === true) {
+        fbBadge.innerText = `Team 19: TERKIRIM (${Number(data.suhu).toFixed(1)}°C)`;
+        fbBadge.className = 'fb-badge sent';
+        if (!lastHotspotState) {
+          showToast(`HOTSPOT TERKIRIM KE TEAM 19! (${Number(data.suhu).toFixed(1)}°C)`);
+        }
+        lastHotspotState = true;
+      } else {
+        fbBadge.innerText = 'Team 19: Menunggu (≥45°C)';
+        fbBadge.className = 'fb-badge';
+        lastHotspotState = false;
+      }
+    } catch (e) {
+      badge.innerText = "SERVER OFFLINE";
+      badge.classList.remove("connected");
+    }
   }
 
   function drawChart() {
@@ -456,7 +536,7 @@
       ctx.fillStyle = '#94a3b8';
       ctx.font = '10px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('Menunggu koneksi WebSocket ESP32...', w / 2, h / 2 + 3);
+      ctx.fillText('Menunggu data suhu dari Server Firebase...', w / 2, h / 2 + 3);
       return;
     }
 
@@ -530,9 +610,8 @@
   }
 
   function addChartPoint(tempVal, timeStr) {
-    const numTemp = parseFloat(tempVal);
-    if (isNaN(numTemp)) return;
-    tempHistory.push(numTemp);
+    if (isNaN(tempVal)) return;
+    tempHistory.push(tempVal);
     timeHistory.push(timeStr);
     if (tempHistory.length > maxDataPoints) {
       tempHistory.shift();
@@ -541,136 +620,13 @@
     drawChart();
   }
 
-  function manualConnect() {
-    const raw = hostInput.value.trim().replace(/^https?:\/\//, '').replace(/^ws:\/\//, '').replace(/[:\/].*$/, '');
-    if (!raw) return;
-    hostInput.value = raw;
-    localStorage.setItem('esp_ip', raw);
-    initWebSocket();
-  }
-
-  function initWebSocket() {
-    clearTimeout(reconnectTimer);
-    if (ws) {
-      ws.onclose = null;
-      ws.close();
-    }
-
-    const host = hostInput.value.trim();
-    if (!host) return;
-
-    const badge = document.getElementById('ws-status');
-    badge.innerText = 'CONNECTING';
-    badge.classList.remove('connected');
-
-    try {
-      ws = new WebSocket('ws://' + host + ':81/');
-    } catch (err) {
-      badge.innerText = 'BLOCKED';
-      return;
-    }
-
-    ws.onopen = () => {
-      badge.innerText = 'ONLINE';
-      badge.classList.add('connected');
-    };
-
-    ws.onclose = () => {
-      badge.innerText = 'OFFLINE';
-      badge.classList.remove('connected');
-      activeMoveCmd = null;
-      reconnectTimer = setTimeout(initWebSocket, 1000);
-    };
-
-    ws.onerror = () => {
-      badge.innerText = 'ERR / BLOCKED';
-      badge.classList.remove('connected');
-    };
-
-    ws.onmessage = (event) => {
-      const msg = event.data;
-      if (msg.startsWith('D:')) {
-        const parts = msg.substring(2).split('|');
-        if (parts.length >= 5) {
-          document.getElementById('suhu').innerText = parts[0];
-          document.getElementById('rtc-time').innerText = parts[1];
-          document.getElementById('sd-status').innerText = 'SD: ' + parts[2];
-          document.getElementById('cmd-text').innerText = `Capit: ${parts[3]}° | Lengan: ${parts[4]}°`;
-          addChartPoint(parts[0], parts[1]);
-        }
-      } else if (msg.startsWith('F:')) {
-        const fbParts = msg.substring(2).split('|');
-        const fbBadge = document.getElementById('fb-status');
-        if (fbParts[0] === 'OK') {
-          const suhuTerkirim = fbParts[1] || '';
-          const jamTerkirim = fbParts[2] || '';
-          fbBadge.innerText = `FB: Terkirim ${suhuTerkirim}°C (${jamTerkirim})`;
-          fbBadge.className = 'fb-badge sent';
-          showToast(`HOTSPOT TERKIRIM KE FIREBASE! (${suhuTerkirim}°C)`, false);
-        } else {
-          fbBadge.innerText = `FB: Gagal (${fbParts[1] || 'ERR'})`;
-          fbBadge.className = 'fb-badge err';
-          showToast(`GAGAL KIRIM FIREBASE (${fbParts[1] || 'ERR'})`, true);
-        }
-      }
-    };
-  }
-
-  function sendWS(code) {
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(code);
-    }
-  }
-
-  function startMove(code, btnEl) {
-    if (activeMoveCmd === code) return;
-    activeMoveCmd = code;
-    btnEl.classList.add('pressed');
-    sendWS(code);
-  }
-
-  function stopMove(btnEl) {
-    if (btnEl) btnEl.classList.remove('pressed');
-    if (activeMoveCmd === null) return;
-    activeMoveCmd = null;
-    sendWS('S');
-  }
-
-  function forceStop() {
-    activeMoveCmd = null;
-    document.querySelectorAll('.btn-nav').forEach(b => b.classList.remove('pressed'));
-    sendWS('S');
-  }
-
-  function bindHoldButton(id, code) {
-    const btn = document.getElementById(id);
-    btn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      btn.setPointerCapture(e.pointerId);
-      startMove(code, btn);
-    });
-    btn.addEventListener('pointerup', (e) => {
-      e.preventDefault();
-      stopMove(btn);
-    });
-    btn.addEventListener('pointercancel', (e) => {
-      e.preventDefault();
-      stopMove(btn);
-    });
-  }
-
-  bindHoldButton('btn-maju', 'F');
-  bindHoldButton('btn-mundur', 'B');
-  bindHoldButton('btn-kiri', 'L');
-  bindHoldButton('btn-kanan', 'R');
-
   window.addEventListener('resize', drawChart);
   window.addEventListener('blur', forceStop);
   window.addEventListener('load', () => {
     drawChart();
-    if (hostInput.value.trim()) {
-      initWebSocket();
-    }
+    syncControlToServer();
+    pollTelemetryFromServer();
+    setInterval(pollTelemetryFromServer, 1000);
   });
 </script>
 </body>
