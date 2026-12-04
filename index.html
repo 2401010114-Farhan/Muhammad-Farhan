@@ -212,6 +212,10 @@
     background: #dcfce7;
     color: #15803d;
   }
+  .fb-badge.warn {
+    background: #fef3c7;
+    color: #b45309;
+  }
   /* Baris Pemilih Kecepatan */
   .speed-row {
     display: flex;
@@ -405,19 +409,27 @@
   const BASE_DB       = "https://bluefire-e512f-default-rtdb.asia-southeast1.firebasedatabase.app/bluefire";
   const CONTROL_URL   = BASE_DB + "/control.json";
   const TELEMETRY_URL = BASE_DB + "/telemetry.json";
+  const BATAS_HOTSPOT = 45;
 
   let currentCmd       = "S";
   let posCapit         = 0;
   let posAngkat        = 115;
   let speedMode        = 3; // 1: Pelan, 2: Sedang, 3: Cepat
-  let lastHotspotState = false;
+  let lastSentState    = false;
   let toastTimer       = null;
+  let retryTimer       = null;
   let isSending        = false;
   let pendingSync      = false;
+  let pollBusy         = false;
+  let lastJamChart     = null;
 
   const maxDataPoints = 20;
   const tempHistory   = [];
   const timeHistory   = [];
+
+  function clamp(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
 
   function showToast(text) {
     const toast = document.getElementById('toast');
@@ -433,10 +445,14 @@
     document.getElementById('cmd-text').innerText = `Capit: ${posCapit}° | Lengan: ${posAngkat}°`;
   }
 
-  function setSpeedMode(mode) {
+  function setSpeedUI(mode) {
     speedMode = mode;
     document.querySelectorAll('.btn-speed').forEach(btn => btn.classList.remove('active'));
     document.getElementById('spd-' + mode).classList.add('active');
+  }
+
+  function setSpeedMode(mode) {
+    setSpeedUI(mode);
     syncControlToServer();
   }
 
@@ -446,7 +462,9 @@
       return;
     }
     isSending = true;
+    clearTimeout(retryTimer);
     const badge = document.getElementById('server-status');
+    let failed = false;
 
     try {
       do {
@@ -454,6 +472,8 @@
         const res = await fetch(CONTROL_URL, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          keepalive: true,
           body: JSON.stringify({
             cmd: currentCmd,
             capit: posCapit,
@@ -464,21 +484,29 @@
         if (res.ok) {
           badge.innerText = "SERVER ONLINE";
           badge.classList.add("connected");
+        } else {
+          failed = true;
         }
       } while (pendingSync);
     } catch (e) {
+      failed = true;
       badge.innerText = "SERVER OFFLINE";
       badge.classList.remove("connected");
     } finally {
       isSending = false;
     }
+
+    // Gagal kirim -> coba lagi otomatis (penting supaya perintah STOP tidak hilang)
+    if (failed) {
+      retryTimer = setTimeout(syncControlToServer, 500);
+    }
   }
 
   function ubahServo(jenis, delta) {
     if (jenis === 'capit') {
-      posCapit = Math.max(0, Math.min(75, posCapit + delta));
+      posCapit = clamp(posCapit + delta, 0, 75);
     } else if (jenis === 'angkat') {
-      posAngkat = Math.max(15, Math.min(115, posAngkat + delta));
+      posAngkat = clamp(posAngkat + delta, 15, 115);
     }
     updateServoLabel();
     syncControlToServer();
@@ -519,6 +547,7 @@
       e.preventDefault();
       stopMove(btn);
     });
+    btn.addEventListener('lostpointercapture', () => stopMove(btn));
   }
 
   bindHoldButton('btn-maju', 'F');
@@ -526,40 +555,76 @@
   bindHoldButton('btn-kiri', 'L');
   bindHoldButton('btn-kanan', 'R');
 
+  // Ambil posisi servo & kecepatan terakhir dari server supaya tidak reset saat halaman di-refresh
+  async function loadInitialState() {
+    try {
+      const res = await fetch(CONTROL_URL, { cache: "no-store" });
+      if (res.ok) {
+        const d = await res.json();
+        if (d) {
+          if (Number.isFinite(Number(d.capit)))  posCapit  = clamp(Number(d.capit), 0, 75);
+          if (Number.isFinite(Number(d.angkat))) posAngkat = clamp(Number(d.angkat), 15, 115);
+          const sp = Number(d.speed);
+          if (sp >= 1 && sp <= 3) setSpeedUI(sp);
+        }
+      }
+    } catch (e) { /* abaikan, pakai nilai default */ }
+    updateServoLabel();
+    forceStop(); // pastikan robot diam saat dashboard dibuka
+  }
+
   async function pollTelemetryFromServer() {
+    if (pollBusy) return;
+    pollBusy = true;
     const badge = document.getElementById('server-status');
     try {
-      const res = await fetch(TELEMETRY_URL);
+      const res = await fetch(TELEMETRY_URL, { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
       badge.innerText = "SERVER ONLINE";
       badge.classList.add("connected");
 
       if (!data) return;
-      if (data.suhu !== undefined) {
-        const suhuNum = Number(data.suhu);
+
+      const suhuNum = Number(data.suhu);
+      if (data.suhu !== undefined && !isNaN(suhuNum)) {
         document.getElementById('suhu').innerText = suhuNum.toFixed(1);
-        addChartPoint(suhuNum, data.jam || '');
+        // Tambah titik grafik hanya jika data baru (jam berubah)
+        if (data.jam !== lastJamChart) {
+          lastJamChart = data.jam;
+          addChartPoint(suhuNum, data.jam || '');
+        }
       }
       if (data.jam) document.getElementById('rtc-time').innerText = data.jam;
       if (data.sd)  document.getElementById('sd-status').innerText = 'SD: ' + data.sd;
 
+      // hotspot = suhu >= 45 terdeteksi, dosen = benar-benar sukses terkirim (HTTP 200)
+      const hot  = data.hotspot === true;
+      const sent = (data.dosen !== undefined) ? (data.dosen === true) : hot;
       const fbBadge = document.getElementById('fb-status');
-      if (data.hotspot === true) {
-        fbBadge.innerText = `Team 19: TERKIRIM (${Number(data.suhu).toFixed(1)}°C)`;
+      const suhuTxt = isNaN(suhuNum) ? '--' : suhuNum.toFixed(1);
+
+      if (hot && sent) {
+        fbBadge.innerText = `Team 19: TERKIRIM (${suhuTxt}°C)`;
         fbBadge.className = 'fb-badge sent';
-        if (!lastHotspotState) {
-          showToast(`HOTSPOT TERKIRIM KE TEAM 19! (${Number(data.suhu).toFixed(1)}°C)`);
+        if (!lastSentState) {
+          showToast(`HOTSPOT TERKIRIM KE TEAM 19! (${suhuTxt}°C)`);
         }
-        lastHotspotState = true;
+        lastSentState = true;
+      } else if (hot) {
+        fbBadge.innerText = `Team 19: Terdeteksi, mengirim... (${suhuTxt}°C)`;
+        fbBadge.className = 'fb-badge warn';
+        lastSentState = false;
       } else {
-        fbBadge.innerText = 'Team 19: Menunggu (≥45°C)';
+        fbBadge.innerText = `Team 19: Menunggu (≥${BATAS_HOTSPOT}°C)`;
         fbBadge.className = 'fb-badge';
-        lastHotspotState = false;
+        lastSentState = false;
       }
     } catch (e) {
       badge.innerText = "SERVER OFFLINE";
       badge.classList.remove("connected");
+    } finally {
+      pollBusy = false;
     }
   }
 
@@ -620,6 +685,19 @@
       ctx.fillText(val.toFixed(0) + '°', padL - 3, y + 3);
     }
 
+    // Garis batas hotspot (45°C) jika masuk rentang grafik
+    if (BATAS_HOTSPOT >= minT && BATAS_HOTSPOT <= maxT) {
+      const yb = padT + plotH - ((BATAS_HOTSPOT - minT) / (maxT - minT)) * plotH;
+      ctx.save();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(padL, yb);
+      ctx.lineTo(w - padR, yb);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.strokeStyle = '#ef4444';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -672,11 +750,15 @@
     drawChart();
   }
 
-  window.addEventListener('resize', drawChart);
+  // Keamanan: robot berhenti kalau halaman disembunyikan / ditutup / kehilangan fokus
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) forceStop(); });
+  window.addEventListener('pagehide', forceStop);
   window.addEventListener('blur', forceStop);
+  window.addEventListener('resize', drawChart);
   window.addEventListener('load', () => {
     drawChart();
-    syncControlToServer();
+    loadInitialState();
     pollTelemetryFromServer();
     setInterval(pollTelemetryFromServer, 1000);
   });
