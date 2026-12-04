@@ -216,7 +216,6 @@
     background: #fef3c7;
     color: #b45309;
   }
-  /* Baris Pemilih Kecepatan */
   .speed-row {
     display: flex;
     gap: 6px;
@@ -496,7 +495,6 @@
       isSending = false;
     }
 
-    // Gagal kirim -> coba lagi otomatis (penting supaya perintah STOP tidak hilang)
     if (failed) {
       retryTimer = setTimeout(syncControlToServer, 500);
     }
@@ -555,7 +553,6 @@
   bindHoldButton('btn-kiri', 'L');
   bindHoldButton('btn-kanan', 'R');
 
-  // Ambil posisi servo & kecepatan terakhir dari server supaya tidak reset saat halaman di-refresh
   async function loadInitialState() {
     try {
       const res = await fetch(CONTROL_URL, { cache: "no-store" });
@@ -568,9 +565,9 @@
           if (sp >= 1 && sp <= 3) setSpeedUI(sp);
         }
       }
-    } catch (e) { /* abaikan, pakai nilai default */ }
+    } catch (e) { /* pakai nilai default */ }
     updateServoLabel();
-    forceStop(); // pastikan robot diam saat dashboard dibuka
+    forceStop();
   }
 
   async function pollTelemetryFromServer() {
@@ -589,7 +586,6 @@
       const suhuNum = Number(data.suhu);
       if (data.suhu !== undefined && !isNaN(suhuNum)) {
         document.getElementById('suhu').innerText = suhuNum.toFixed(1);
-        // Tambah titik grafik hanya jika data baru (jam berubah)
         if (data.jam !== lastJamChart) {
           lastJamChart = data.jam;
           addChartPoint(suhuNum, data.jam || '');
@@ -598,7 +594,6 @@
       if (data.jam) document.getElementById('rtc-time').innerText = data.jam;
       if (data.sd)  document.getElementById('sd-status').innerText = 'SD: ' + data.sd;
 
-      // hotspot = suhu >= 45 terdeteksi, dosen = benar-benar sukses terkirim (HTTP 200)
       const hot  = data.hotspot === true;
       const sent = (data.dosen !== undefined) ? (data.dosen === true) : hot;
       const fbBadge = document.getElementById('fb-status');
@@ -685,7 +680,6 @@
       ctx.fillText(val.toFixed(0) + '°', padL - 3, y + 3);
     }
 
-    // Garis batas hotspot (45°C) jika masuk rentang grafik
     if (BATAS_HOTSPOT >= minT && BATAS_HOTSPOT <= maxT) {
       const yb = padT + plotH - ((BATAS_HOTSPOT - minT) / (maxT - minT)) * plotH;
       ctx.save();
@@ -750,7 +744,6 @@
     drawChart();
   }
 
-  // Keamanan: robot berhenti kalau halaman disembunyikan / ditutup / kehilangan fokus
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('visibilitychange', () => { if (document.hidden) forceStop(); });
   window.addEventListener('pagehide', forceStop);
