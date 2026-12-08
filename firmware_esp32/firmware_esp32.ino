@@ -15,7 +15,7 @@ const char* firebaseURL =
   "https://garudaoperationiot-default-rtdb.asia-southeast1.firebasedatabase.app/missions/team19.json";
 
 const unsigned long HOTSPOT_JEDA_MS    = 1000;
-const float         SUHU_KIRIM_HOTSPOT = 45.0; // hotspot hanya dikirim kalau suhu objek MLX >= 45 C
+const float         SUHU_KIRIM_HOTSPOT = 45.0; 
 
 // ================= 2. FIREBASE MILIK ANDA (SSE STREAMING CEPAT) =================
 const char* myFirebaseHost      = "bluefire-e512f-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -53,8 +53,8 @@ String logFile = "";
 
 volatile float suhuObjek = NAN;
 
-volatile int hsStatus = 0;          // 0 = belum mengirim, 1 = terkirim, 2 = gagal
-volatile unsigned long hsCount = 0; // jumlah pengiriman hotspot yang berhasil
+volatile int hsStatus = 0;         
+volatile unsigned long hsCount = 0; 
 
 int posCapit  = 0;
 int posAngkat = 115;
