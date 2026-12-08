@@ -2,7 +2,7 @@
 
 Sistem kendali robot pencari titik panas (*hotspot*) berbasis IoT yang terdiri dari **Web Control Dashboard**, **ESP32 Main Controller** (penggerak motor, lengan capit servo, sensor suhu inframerah, RTC, & data logger SD Card), serta **ESP32-CAM Live Monitor** untuk pemantauan visual *real-time*.
 
----
+--
 
 ## Arsitektur & Fitur Sistem
 
